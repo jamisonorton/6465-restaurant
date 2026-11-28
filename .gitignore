@@ -328,3 +328,8 @@ ASALocalRun/
 
 # MFractors (Xamarin productivity tool) working folder 
 .mfractor/
+
+/database/craving-index.db
+/database/craving-index.db-journal
+/database/craving-index.db-wal
+/database/craving-index.db-shm
