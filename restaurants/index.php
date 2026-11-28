@@ -1,58 +1,84 @@
 <?php
-require_once '../includes/header.php';
-require_once '../includes/nav.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../repositories/restaurantPDO.php';
 
+try {
+    $restaurants = listRestaurantsWithRatings(openDatabase());
+} catch (Throwable $error) {
+    error_log((string) $error);
+    http_response_code(500);
+    exit('The restaurant directory could not be loaded. Please try again later.');
+}
+
+require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../includes/nav.php';
 ?>
 
 <main class="page-container">
-
     <div class="page-heading">
         <div>
             <h1>Manage Restaurants</h1>
-            <p class="subtitle">
-                View restaurant profiles or add a new restaurant.
-            </p>
+            <p class="subtitle">View restaurant profiles or add a new restaurant.</p>
         </div>
-
-        <a class="button button-primary" href="add.php">
-            + Add Restaurant
-        </a>
+        <a class="button button-primary" href="add.php">+ Add Restaurant</a>
     </div>
 
-    <div class="table-container">
-        <table>
-            <caption class="table-caption">
-                Restaurant directory — fictional sample data
-            </caption>
-            <thead>
-                <tr>
-                    <th scope="col">Restaurant name</th>
-                    <th scope="col">Cuisine</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <th scope="row">Canyon Kitchen</th>
-                    <td>American</td>
-                    <td><span class="status">Active</span></td>
-                    <td>
-                        <div class="actions">
-                            <a class="button" href="view.php?id=1" aria-label="View Canyon Kitchen">View</a>
+    <?php if (!$restaurants): ?>
+        <p>No restaurants are available. Select Add Restaurant to create a profile.</p>
+    <?php else: ?>
+        <div class="table-container">
+            <table>
+                <caption class="table-caption">
+                    Restaurant directory — fictional sample data loaded from SQLite
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Restaurant name</th>
+                        <th scope="col">Cuisine</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Menu items</th>
+                        <th scope="col">Reviews</th>
+                        <th scope="col">Average rating</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($restaurants as $restaurant): ?>
+                        <tr>
+                            <th scope="row"><?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?></th>
+                            <td><?= htmlspecialchars($restaurant['cuisine'], ENT_QUOTES, 'UTF-8') ?></td>
+                            <td>
+                                <span class="status"><?= htmlspecialchars($restaurant['status'], ENT_QUOTES, 'UTF-8') ?></span>
+                            </td>
+                            <td><?= (int) $restaurant['menu_item_count'] ?></td>
+                            <td><?= (int) $restaurant['review_count'] ?></td>
+                            <td>
+                                <?php if ($restaurant['average_rating'] === null): ?>
+                                    No reviews yet
+                                <?php else: ?>
+                                    <?= number_format((float) $restaurant['average_rating'], 1) ?> / 5
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <div class="actions">
+                                    <a class="button"
+                                       href="view.php?id=<?= (int) $restaurant['restaurant_id'] ?>"
+                                       aria-label="View <?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?>">View</a>
+                                    <a class="button"
+                                       href="edit.php?id=<?= (int) $restaurant['restaurant_id'] ?>"
+                                       aria-label="Edit <?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?>">Edit</a>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
 
-                            <a class="button" href="edit.php?id=1" aria-label="Edit Canyon Kitchen">Edit</a>
-                        </div>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-
-    <p class="restaurant-count">1 restaurant</p>
-    <!-- 
-        <footer class="site-footer">Craving Index</footer> -->
+    <p class="restaurant-count">
+        <?= count($restaurants) ?> <?= count($restaurants) === 1 ? 'restaurant' : 'restaurants' ?>
+    </p>
 </main>
-<!-- </body>
-</html> -->
-<?php require_once '../includes/footer.php'; ?>
+
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>
