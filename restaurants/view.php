@@ -3,6 +3,39 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/authorization.php';
 $user = requireLogin(openDatabase());
+require_once __DIR__ . '/../repositories/followPDO.php';
+
+$pdo = openDatabase();
+
+$restaurantId = filter_input(
+    INPUT_GET,
+    'id',
+    FILTER_VALIDATE_INT
+);
+
+if (!$restaurantId || $restaurantId < 1) {
+    http_response_code(400);
+    exit('Invalid restaurant ID.');
+}
+
+$statement = $pdo->prepare(
+    'SELECT * FROM restaurants
+     WHERE restaurant_id = :id'
+);
+
+$statement->execute(['id' => $restaurantId]);
+$restaurant = $statement->fetch();
+
+if (!$restaurant) {
+    http_response_code(404);
+    exit('Restaurant not found.');
+}
+
+$isFollowing = isFollowingRestaurant(
+    $pdo,
+    (int) $user['user_id'],
+    $restaurantId
+);
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 
@@ -15,13 +48,29 @@ require_once __DIR__ . '/../includes/nav.php';
 
     <div class="page-heading">
         <div>
-            <h1>Canyon Kitchen</h1>
-            <p><span class="status">Active</span></p>
+             <h1><?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?></h1>
+            <p><span class="status"><?= htmlspecialchars($restaurant['status'], ENT_QUOTES, 'UTF-8') ?></span></p>
             <p class="subtitle">Restaurant profile</p>
+            <?php if ($user['role'] === 'user'): ?>
+    <form method="POST" action="follow.php">
+        <input type="hidden" name="csrf_token"
+            value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+
+        <input type="hidden" name="restaurant_id"
+            value="<?= (int) $restaurantId ?>">
+
+        <input type="hidden" name="action"
+            value="<?= $isFollowing ? 'unfollow' : 'follow' ?>">
+
+        <button type="submit" class="button button-primary">
+            <?= $isFollowing ? 'Unfollow Restaurant' : 'Follow Restaurant' ?>
+        </button>
+    </form>
+<?php endif; ?>
         </div>
 
         <?php if ($user['role'] === 'admin'): ?>
-            <a class="button button-primary" href="edit.php?id=1">Edit Restaurant</a>
+            <a class="button button-primary" href="edit.php?id=<?= (int) $restaurantId ?>">Edit Restaurant</a>
         <?php endif; ?>
     </div>
 
@@ -30,25 +79,22 @@ require_once __DIR__ . '/../includes/nav.php';
     <dl class="details-grid">
         <div>
             <dt>Cuisine</dt>
-            <dd>American</dd>
+            <dd><?= htmlspecialchars($restaurant['cuisine'], ENT_QUOTES, 'UTF-8') ?></dd>
         </div>
 
         <div>
             <dt>Phone</dt>
-            <dd>(801) 555-0142</dd>
+            <dd><?= htmlspecialchars($restaurant['phone'] ?? '', ENT_QUOTES, 'UTF-8') ?></dd>
         </div>
 
         <div class="full-width">
             <dt>Address</dt>
-            <dd>123 Example Street, Salt Lake City, UT 84101</dd>
+           <dd><?= htmlspecialchars($restaurant['address'], ENT_QUOTES, 'UTF-8') ?></dd>
         </div>
 
         <div class="full-width">
             <dt>Description</dt>
-            <dd>
-                A casual neighborhood restaurant serving burgers,
-                sandwiches, and fresh salads.
-            </dd>
+            <dd><?= htmlspecialchars($restaurant['description'] ?? '', ENT_QUOTES, 'UTF-8') ?></dd>
         </div>
     </dl>
 
@@ -60,7 +106,7 @@ require_once __DIR__ . '/../includes/nav.php';
             <p class="secondary-text">Manage dishes, review item feedback, and see the restaurant’s aggregate rating.
             </p>
         </div>
-        <a class="button button-primary" href="../menu/index.php?restaurant_id=1">
+        <a class="button button-primary" href="../menu/index.php?restaurant_id=<?= (int) $restaurantId ?>">
             <?= $user['role'] === 'admin' ? 'Manage Menu' : 'View Menu' ?>
         </a>
     </section>
