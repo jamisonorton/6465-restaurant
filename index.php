@@ -1,4 +1,8 @@
 <?php
+require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/auth.php';
+$user = requireLogin(openDatabase());
+
 require_once 'includes/header.php';
 require_once 'includes/nav.php';
 
@@ -147,10 +151,9 @@ require_once 'includes/nav.php';
   <!-- CALL TO ACTION -->
   <section class="max-w-6xl mx-auto px-4 py-12 text-center">
     <h2 class="text-2xl font-bold mb-3">Ready to share what you're craving?</h2>
-    <!-- Login page lives in the security folder -->
-    <a href="security/login.php"
+    <a href="/customer/customer_profile.php"
       class="inline-block bg-red-600 hover:bg-red-700 text-white rounded px-6 py-3 font-semibold">
-      Log in to write a review
+      View your profile and reviews
     </a>
   </section>
 </main>

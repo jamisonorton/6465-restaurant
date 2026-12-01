@@ -1,6 +1,9 @@
 <?php
-require_once '../includes/header.php';
-require_once '../includes/nav.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+$user = requireLogin(openDatabase());
+require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../includes/nav.php';
 $restaurantId = (int) ($_GET['restaurant_id'] ?? 1);
 $restaurant = $restaurantId === 5 ? 'Juniper & Stone' : 'Canyon Kitchen';
 $items = [
@@ -15,8 +18,11 @@ $average = array_sum(array_column($ratings, 'rating')) / count($ratings);
     <div class="page-heading">
         <div>
             <h1><?= htmlspecialchars($restaurant) ?> Menu</h1>
-            <p class="subtitle">Manage dishes and read guest feedback.</p>
-        </div><a class="button button-primary" href="add.php?restaurant_id=<?= $restaurantId ?>">+ Add Menu Item</a>
+            <p class="subtitle">Browse dishes and read guest feedback.</p>
+        </div>
+        <?php if ($user['role'] === 'admin'): ?>
+            <a class="button button-primary" href="add.php?restaurant_id=<?= $restaurantId ?>">+ Add Menu Item</a>
+        <?php endif; ?>
     </div>
     <section class="details-grid">
         <div>
@@ -48,12 +54,12 @@ $average = array_sum(array_column($ratings, 'rating')) / count($ratings);
                         <td>$<?= number_format($item['price'], 2) ?></td>
                         <td><?= number_format($itemAvg, 1) ?> / 5</td>
                         <td>
-                            <div class="actions"><a class="button"
-                                    href="view.php?id=<?= $item['id'] ?>&restaurant_id=<?= $restaurantId ?>">Reviews</a><a
-                                    class="button"
-                                    href="edit.php?id=<?= $item['id'] ?>&restaurant_id=<?= $restaurantId ?>">Edit</a><a
-                                    class="button"
-                                    href="delete.php?id=<?= $item['id'] ?>&restaurant_id=<?= $restaurantId ?>">Remove</a>
+                            <div class="actions">
+                                <a class="button" href="view.php?id=<?= $item['id'] ?>&restaurant_id=<?= $restaurantId ?>">Reviews</a>
+                                <?php if ($user['role'] === 'admin'): ?>
+                                    <a class="button" href="edit.php?id=<?= $item['id'] ?>&restaurant_id=<?= $restaurantId ?>">Edit</a>
+                                    <a class="button" href="delete.php?id=<?= $item['id'] ?>&restaurant_id=<?= $restaurantId ?>">Remove</a>
+                                <?php endif; ?>
                             </div>
                         </td>
                     </tr><?php endforeach; ?>

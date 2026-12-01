@@ -1,6 +1,14 @@
 <?php
-require_once '../includes/header.php';
-require_once '../includes/nav.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/authorization.php';
+$user = requireLogin(openDatabase());
+requireRole($user, ['admin']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verifyCsrfToken($_POST);
+}
+require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../includes/nav.php';
 
 ?>
 <main class="page-container">
@@ -24,7 +32,8 @@ require_once '../includes/nav.php';
         Prototype only: this form does not save restaurant information.
     </p>
 
-    <form aria-describedby="prototype-note">
+    <form method="post" aria-describedby="prototype-note">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
         <div class="form-grid">
             <div>
                 <label for="name">Restaurant name *</label>

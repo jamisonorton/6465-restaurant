@@ -1,9 +1,11 @@
 <?php
 $currentPage = basename($_SERVER['PHP_SELF']);
+$currentPath = $_SERVER['SCRIPT_NAME'];
+$isAdmin = isset($user['role']) && $user['role'] === 'admin';
 
-function navLinkClasses(string $page, string $currentPage): string
+function navLinkClasses(string $page, string $currentPath): string
 {
-    return $page === $currentPage
+    return $page === $currentPath
         ? 'border-b-2 border-gray-900 pb-1 font-bold text-gray-900'
         : 'text-gray-800 hover:text-gray-600';
 }
@@ -16,25 +18,34 @@ function navLinkClasses(string $page, string $currentPage): string
 
   <ul class="flex items-center gap-7 text-sm">
     <li>
-      <a href="/index.php"
-         class="<?= navLinkClasses('/index.php', $currentPage) ?>"
-         <?= $currentPage === '/index.php' ? 'aria-current="page"' : '' ?>>
+      <a href="/index.php" class="<?= navLinkClasses('/index.php', $currentPath) ?>"
+         <?= $currentPath === '/index.php' ? 'aria-current="page"' : '' ?>>
         Home
       </a>
     </li>
     <li>
-      <a href="restaurants/index.php"
-         class="<?= navLinkClasses('restaurants/index.php', $currentPage) ?>"
-         <?= $currentPage === 'restaurants/index.php' ? 'aria-current="page"' : '' ?>>
-        Restaurants
+      <a href="/restaurants/index.php" class="<?= navLinkClasses('/restaurants/index.php', $currentPath) ?>"
+         <?= $currentPath === '/restaurants/index.php' ? 'aria-current="page"' : '' ?>>
+        <?= $isAdmin ? 'Manage restaurants' : 'Browse restaurants' ?>
+      </a>
+    </li>
+    <li>
+      <a href="/menu/index.php?restaurant_id=1" class="<?= navLinkClasses('/menu/index.php', $currentPath) ?>"
+         <?= $currentPath === '/menu/index.php' ? 'aria-current="page"' : '' ?>>
+        <?= $isAdmin ? 'Manage menu' : 'Browse menu' ?>
+      </a>
+    </li>
+    <li>
+      <a href="/customer/customer_profile.php" class="<?= navLinkClasses('/customer/customer_profile.php', $currentPath) ?>"
+         <?= $currentPath === '/customer/customer_profile.php' ? 'aria-current="page"' : '' ?>>
+        My Profile
       </a>
     </li>
     <li class="border-l border-gray-300 pl-6">
-      <a href="administrator.php"
-         class="<?= navLinkClasses('administrator.php', $currentPage) ?>"
-         <?= $currentPage === 'administrator.php' ? 'aria-current="page"' : '' ?>>
-        Administrator
-      </a>
+      <form action="/security/logout.php" method="post">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+        <button type="submit" class="text-gray-800 hover:text-gray-600">Log out</button>
+      </form>
     </li>
   </ul>
 </nav>

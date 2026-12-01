@@ -5,11 +5,11 @@ Craving Index is a restaurant review application that focuses on individual dish
 
 This repository contains Group 11's project for IS 6465-090, Web Based Applications, Fall 2026 at the University of Utah.
 
-## Midterm prototype
+## Application prototype
 
-The current version demonstrates the front-end screens for two CRUD sets: restaurant management and menu item management. It also includes Home, Login, menu item details, and review screens.
+The application includes restaurant and menu screens, review forms, a user profile, and database-backed login. Restaurant/menu and review changes remain prototype forms and do not write to the database.
 
-The prototype uses fictional sample data and has **no database integration**. Forms demonstrate the interface and browser validation; they do not save changes. Login does not authenticate users, and administrator permissions are not enforced yet.
+Login accounts and restaurant/review data are loaded from SQLite using PDO. Authentication uses password hashes and secure PHP sessions; application routes require a login and administrator-only routes enforce their role on the server.
 
 ### Restaurant management
 
@@ -29,7 +29,14 @@ The prototype uses fictional sample data and has **no database integration**. Fo
 
 ## Run the project
 
-You need PHP and a web browser. No database setup is required for the midterm prototype.
+You need PHP with PDO SQLite enabled and a web browser. Set up the classroom database once:
+
+```bash
+sqlite3 -bail database/craving-index.db < database/setup-database.sql
+php database/seed-database.php
+```
+
+The seed script creates fictional demo accounts and sample data. Then:
 
 1. Open the repository in GitHub Codespaces, or open a terminal in a local checkout.
 2. From the repository root, run:
@@ -39,7 +46,16 @@ You need PHP and a web browser. No database setup is required for the midterm pr
    ```
 
 3. In Codespaces, open port **8000** using the **Ports** tab or the **Open in Browser** notification. When running locally, visit `http://localhost:8000`.
-4. Leave the terminal running while previewing the pages. Press **Ctrl+C** to stop the server.
+4. The site opens at the login page. Leave the terminal running while previewing the pages. Press **Ctrl+C** to stop the server.
+
+Demo credentials:
+
+| Role | Username | Password |
+| --- | --- | --- |
+| Admin | `bsmith` | `mysecret` |
+| User | `pjones` | `acrobat` |
+
+These are fictional classroom-only credentials; do not use them outside the sample database.
 
 The shared layout loads Tailwind CSS from a CDN, so an internet connection is needed for that styling.
 
@@ -49,8 +65,8 @@ Append these paths to your preview address:
 
 | Screen | Path |
 | --- | --- |
-| Home | `/index.php` |
 | Login | `/security/login.php` |
+| Home (login required) | `/index.php` |
 | Restaurant directory | `/restaurants/index.php` |
 | Restaurant details | `/restaurants/view.php?id=1` |
 | Add restaurant | `/restaurants/add.php` |
@@ -61,7 +77,7 @@ Append these paths to your preview address:
 | Edit menu item | `/menu/edit.php?id=1&restaurant_id=1` |
 | Remove menu item | `/menu/delete.php?id=1&restaurant_id=1` |
 
-The item details screen links to the review forms and review deletion confirmation.
+The item details screen links to review forms and review deletion confirmation. Users can edit or delete only their own reviews; administrators can manage restaurant/menu pages.
 
 ## Project structure
 
@@ -69,7 +85,8 @@ The item details screen links to the review forms and review deletion confirmati
 includes/       Shared header, navigation, footer, and stylesheet
 restaurants/    Restaurant pages, use case documents, and activity diagrams
 menu/           Menu item and review pages, use cases, and activity diagrams
-security/       Login page
+security/       Login and logout endpoints
+repositories/   PDO helpers for users, reviews, and restaurants
 index.php       Home page
 PROGRESS.md     Team assignments, decisions, and progress checklist
 Reflection.md  Ethics and critical thinking reflection
@@ -79,15 +96,22 @@ Reflection.md  Ethics and critical thinking reflection
 
 - [Restaurant wireframes](craving-index-restaurant-wireframes.pdf)
 - [Menu wireframes — index, add, delete, and edit](craving-index-menu-wireframes.pdf)
-- [Restaurant use case documents](restaurants/use-cases.md)
-- [Restaurant activity diagrams](restaurants/activity-diagrams.md)
-- [Menu use case documents](menu/menu_use_cases.md)
-- [Menu activity diagrams](menu/menu-activity-diagrams.md)
-- [Use case diagrams](Use-Case-Diagrams.md)
+- [Restaurant management use cases](documentation/restaurantManagement-use-cases.md)
+- [Menu management use cases](documentation/menu_use_cases.md)
+- [Customer review use cases](documentation/customerReview-useCase.md)
 - [Ethics and critical thinking reflection](Reflection.md)
 - [Team progress and assignments](PROGRESS.md)
 
-The activity diagrams describe the intended application behavior. The use case documents distinguish intended behavior from the midterm prototype; the team should review them alongside the current pages before submission.
+The use case documents describe the intended behavior and role permissions; the prototype forms do not yet persist their submissions.
+
+## Authentication and authorization
+
+- All application pages require an active account; unauthenticated requests are redirected to `/security/login.php`.
+- The login screen includes a password-change form that verifies the current password and saves a new `PASSWORD_DEFAULT` hash.
+- Admin-only restaurant and menu management pages return HTTP 403 to regular users, including direct URL requests.
+- Users can view and manage only reviews associated with their account; review writes remain prototype-only.
+- Sessions regenerate at login, use HTTP-only/SameSite cookies, expire after 20 minutes idle, and include CSRF tokens on state-changing forms.
+- Logout requires a CSRF-protected POST and clears the session and session cookie.
 
 ## Prototype limitations
 
@@ -95,11 +119,8 @@ The activity diagrams describe the intended application behavior. The use case d
 - Item details, editing, and removal currently display the burger sample even when a different item ID is supplied. Review editing also uses fixed sample content.
 - Search, category browsing, account creation, password recovery, subscriptions, and following are not functional features yet.
 - Home page scores and follower counts are illustrative. Menu directory averages are calculated from the sample review arrays.
-- Some shared navigation links still need integration fixes. The direct preview paths above can be used to open the implemented pages.
 
-## Planned final application
-
-Future development includes relational database integration, persistent CRUD operations, authentication and role checks, restaurant following, and premium restaurant placement. These are planned features, not completed midterm functionality.
+Persistent CRUD operations, restaurant following, and premium restaurant placement are not implemented yet.
 
 ## Team
 

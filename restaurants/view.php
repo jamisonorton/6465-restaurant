@@ -1,6 +1,10 @@
 <?php
-require_once '../includes/header.php';
-require_once '../includes/nav.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/authorization.php';
+$user = requireLogin(openDatabase());
+require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../includes/nav.php';
 
 ?>
 
@@ -16,9 +20,9 @@ require_once '../includes/nav.php';
             <p class="subtitle">Restaurant profile</p>
         </div>
 
-        <a class="button button-primary" href="edit.php?id=1">
-            Edit Restaurant
-        </a>
+        <?php if ($user['role'] === 'admin'): ?>
+            <a class="button button-primary" href="edit.php?id=1">Edit Restaurant</a>
+        <?php endif; ?>
     </div>
 
     <hr class="section-divider">
@@ -56,27 +60,24 @@ require_once '../includes/nav.php';
             <p class="secondary-text">Manage dishes, review item feedback, and see the restaurant’s aggregate rating.
             </p>
         </div>
-        <a class="button button-primary" href="../menu/index.php?restaurant_id=1">Manage Menu</a>
+        <a class="button button-primary" href="../menu/index.php?restaurant_id=1">
+            <?= $user['role'] === 'admin' ? 'Manage Menu' : 'View Menu' ?>
+        </a>
     </section>
 
-    <hr class="section-divider">
-
-    <section class="archive-section" aria-labelledby="archive-heading">
-        <div>
-            <h2 id="archive-heading">Archive restaurant</h2>
-            <p class="secondary-text">
-                Hide this restaurant from public listings while
-                preserving its menu items and reviews.
-            </p>
-            <p class="secondary-text">
-                Prototype only: this button does not save changes.
-            </p>
-        </div>
-
-        <button class="button" type="button">
-            Archive Restaurant
-        </button>
-    </section>
+    <?php if ($user['role'] === 'admin'): ?>
+        <hr class="section-divider">
+        <section class="archive-section" aria-labelledby="archive-heading">
+            <div>
+                <h2 id="archive-heading">Archive restaurant</h2>
+                <p class="secondary-text">
+                    Hide this restaurant from public listings while preserving its menu items and reviews.
+                </p>
+                <p class="secondary-text">Prototype only: this button does not save changes.</p>
+            </div>
+            <button class="button" type="button">Archive Restaurant</button>
+        </section>
+    <?php endif; ?>
 
     <footer class="site-footer">
         Craving Index — fictional sample data

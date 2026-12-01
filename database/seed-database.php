@@ -126,7 +126,7 @@ try {
     }
     echo "Foreign keys: passed\nRequired account password verification: passed\n";
     echo "bsmith (admin) / mysecret\npjones (user) / acrobat\n";
-    echo "These are classroom test accounts. Login pages still need database integration.\n";
+    echo "These are fictional classroom test accounts for the database-backed login.\n";
 } catch (Throwable $error) {
     if ($pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();
