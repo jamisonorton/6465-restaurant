@@ -30,11 +30,19 @@ function navLinkClasses(string $page, string $currentPath): string
       </a>
     </li>
     <li>
-      <a href="/menu/index.php?restaurant_id=1" class="<?= navLinkClasses('/menu/index.php', $currentPath) ?>"
+      <a href="/menu/index.php" class="<?= navLinkClasses('/menu/index.php', $currentPath) ?>"
          <?= $currentPath === '/menu/index.php' ? 'aria-current="page"' : '' ?>>
         <?= $isAdmin ? 'Manage menu' : 'Browse menu' ?>
       </a>
     </li>
+    <?php if ($isAdmin): ?>
+      <li>
+        <a href="/admin/index.php" class="<?= navLinkClasses('/admin/index.php', $currentPath) ?>"
+           <?= $currentPath === '/admin/index.php' ? 'aria-current="page"' : '' ?>>
+          Admin Dashboard
+        </a>
+      </li>
+    <?php endif; ?>
     <li>
       <a href="/customer/customer_profile.php" class="<?= navLinkClasses('/customer/customer_profile.php', $currentPath) ?>"
          <?= $currentPath === '/customer/customer_profile.php' ? 'aria-current="page"' : '' ?>>

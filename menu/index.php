@@ -1,69 +1,163 @@
 <?php
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/auth.php';
-$user = requireLogin(openDatabase());
+require_once __DIR__ . '/../repositories/restaurantPDO.php';
+require_once __DIR__ . '/../repositories/menuPDO.php';
+
+$pdo = openDatabase();
+$user = requireLogin($pdo);
+$isAdmin = $user['role'] === 'admin';
+$hasRestaurantId = array_key_exists('restaurant_id', $_GET);
+$restaurantId = null;
+$restaurants = [];
+$restaurant = null;
+$items = [];
+
+try {
+    if ($hasRestaurantId) {
+        $restaurantId = filter_input(INPUT_GET, 'restaurant_id', FILTER_VALIDATE_INT);
+        if (!$restaurantId || $restaurantId < 1) {
+            http_response_code(400);
+            exit('A valid restaurant ID is required.');
+        }
+        $restaurant = findRestaurantById($pdo, $restaurantId);
+        if (!$restaurant || ($restaurant['status'] === 'Archived' && !$isAdmin)) {
+            http_response_code(404);
+            exit('Restaurant not found.');
+        }
+        $items = listMenuItemsForRestaurant($pdo, $restaurantId, $isAdmin);
+    } else {
+        $restaurants = listRestaurantsWithRatings($pdo, $isAdmin);
+    }
+} catch (Throwable $error) {
+    error_log((string) $error);
+    http_response_code(500);
+    exit('The menu information could not be loaded. Please try again later.');
+}
+
+$h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$updated = $_GET['updated'] ?? '';
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
-$restaurantId = (int) ($_GET['restaurant_id'] ?? 1);
-$restaurant = $restaurantId === 5 ? 'Juniper & Stone' : 'Canyon Kitchen';
-$items = [
-    ['id' => 1, 'name' => 'Signature Truffle Burger', 'category' => 'Entrées', 'price' => 18.50, 'description' => 'House-ground beef, truffle aioli, aged cheddar.', 'reviews' => [['text' => 'Rich and perfectly cooked.', 'rating' => 5], ['text' => 'Great burger, a little salty.', 'rating' => 4]]],
-    ['id' => 2, 'name' => 'Roasted Tomato Soup', 'category' => 'Starters', 'price' => 9.00, 'description' => 'Slow-roasted tomatoes with basil cream.', 'reviews' => [['text' => 'Comforting and flavorful.', 'rating' => 5], ['text' => 'A bit too creamy for me.', 'rating' => 3]]],
-    ['id' => 3, 'name' => 'Crispy Brussels Sprouts', 'category' => 'Sides', 'price' => 8.50, 'description' => 'Crispy sprouts, lemon, parmesan.', 'reviews' => [['text' => 'Loved the crispy texture.', 'rating' => 4]]],
-];
-$ratings = array_merge(...array_column($items, 'reviews'));
-$average = array_sum(array_column($ratings, 'rating')) / count($ratings);
 ?>
 <main class="page-container">
-    <div class="page-heading">
-        <div>
-            <h1><?= htmlspecialchars($restaurant) ?> Menu</h1>
-            <p class="subtitle">Browse dishes and read guest feedback.</p>
+    <?php if (!$hasRestaurantId): ?>
+        <div class="page-heading">
+            <div>
+                <h1><?= $isAdmin ? 'Manage Menus' : 'Browse Menus' ?></h1>
+                <p class="subtitle">Choose a restaurant to <?= $isAdmin ? 'edit' : 'view' ?> its menu.</p>
+            </div>
         </div>
-        <?php if ($user['role'] === 'admin'): ?>
-            <a class="button button-primary" href="add.php?restaurant_id=<?= $restaurantId ?>">+ Add Menu Item</a>
-        <?php endif; ?>
-    </div>
-    <section class="details-grid">
-        <div>
-            <dt>Restaurant item rating</dt>
-            <dd><strong><?= number_format($average, 1) ?>/5</strong> · <?= count($ratings) ?> reviews</dd>
-        </div>
-        <div>
-            <dt>Menu items</dt>
-            <dd><?= count($items) ?></dd>
-        </div>
-    </section>
-    <div class="table-container">
-        <table>
-            <thead>
-                <tr>
-                    <th>Menu item</th>
-                    <th>Category</th>
-                    <th>Price</th>
-                    <th>Average rating</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($items as $item):
-                    $itemAvg = array_sum(array_column($item['reviews'], 'rating')) / count($item['reviews']); ?>
-                    <tr>
-                        <th><?= htmlspecialchars($item['name']) ?></th>
-                        <td><?= htmlspecialchars($item['category']) ?></td>
-                        <td>$<?= number_format($item['price'], 2) ?></td>
-                        <td><?= number_format($itemAvg, 1) ?> / 5</td>
-                        <td>
-                            <div class="actions">
-                                <a class="button" href="view.php?id=<?= $item['id'] ?>&restaurant_id=<?= $restaurantId ?>">Reviews</a>
-                                <?php if ($user['role'] === 'admin'): ?>
-                                    <a class="button" href="edit.php?id=<?= $item['id'] ?>&restaurant_id=<?= $restaurantId ?>">Edit</a>
-                                    <a class="button" href="delete.php?id=<?= $item['id'] ?>&restaurant_id=<?= $restaurantId ?>">Remove</a>
+
+        <?php if (!$restaurants): ?>
+            <p>No restaurants are available.</p>
+        <?php else: ?>
+            <div class="table-container">
+                <table>
+                    <caption class="table-caption">Restaurants and their menus</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Restaurant</th>
+                            <th scope="col">Cuisine</th>
+                            <?php if ($isAdmin): ?><th scope="col">Status</th><?php endif; ?>
+                            <th scope="col">Menu items</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($restaurants as $listedRestaurant): ?>
+                            <tr>
+                                <th scope="row"><?= $h((string) $listedRestaurant['name']) ?></th>
+                                <td><?= $h((string) $listedRestaurant['cuisine']) ?></td>
+                                <?php if ($isAdmin): ?>
+                                    <td><?= $h((string) $listedRestaurant['status']) ?></td>
                                 <?php endif; ?>
-                            </div>
-                        </td>
-                    </tr><?php endforeach; ?>
-            </tbody>
-        </table>
-    </div><a class="back-link" href="../restaurants/view.php?id=<?= $restaurantId ?>">&larr; Back to Restaurant</a>
-</main><?php require_once '../includes/footer.php'; ?>
+                                <td><?= (int) $listedRestaurant['menu_item_count'] ?></td>
+                                <td>
+                                    <a class="button button-primary"
+                                       href="index.php?restaurant_id=<?= (int) $listedRestaurant['restaurant_id'] ?>">
+                                        <?= $isAdmin ? 'Edit menu' : 'View menu' ?>
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    <?php else: ?>
+        <?php if (in_array($updated, ['archive', 'restore'], true)): ?>
+            <p role="status" class="secondary-text">
+                Menu item <?= $updated === 'archive' ? 'archived' : 'restored' ?> successfully.
+            </p>
+        <?php endif; ?>
+        <div class="page-heading">
+            <div>
+                <h1><?= $h((string) $restaurant['name']) ?> Menu</h1>
+                <p class="subtitle">Browse dishes and read guest feedback.</p>
+            </div>
+            <?php if ($isAdmin): ?>
+                <a class="button button-primary" href="add.php?restaurant_id=<?= $restaurantId ?>">+ Add Menu Item</a>
+            <?php endif; ?>
+        </div>
+
+        <section class="details-grid">
+            <div><dt>Menu items</dt><dd><?= count($items) ?></dd></div>
+            <div><dt>Restaurant status</dt><dd><?= $h((string) $restaurant['status']) ?></dd></div>
+        </section>
+
+        <?php if (!$items): ?>
+            <p><?= $isAdmin ? 'No menu items yet. Add the first dish for this restaurant.' : 'No menu items are currently available.' ?></p>
+        <?php else: ?>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Menu item</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Price</th>
+                            <th scope="col">Average rating</th>
+                            <?php if ($isAdmin): ?><th scope="col">Status</th><?php endif; ?>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($items as $item): ?>
+                            <tr>
+                                <th scope="row"><?= $h((string) $item['item_name']) ?></th>
+                                <td><?= $h((string) $item['category']) ?></td>
+                                <td>$<?= number_format((float) $item['price'], 2) ?></td>
+                                <td>
+                                    <?php if ($item['average_rating'] === null): ?>
+                                        No reviews yet
+                                    <?php else: ?>
+                                        <?= number_format((float) $item['average_rating'], 1) ?> / 5
+                                        (<?= (int) $item['review_count'] ?>)
+                                    <?php endif; ?>
+                                </td>
+                                <?php if ($isAdmin): ?>
+                                    <td><?= $h((string) $item['status']) ?></td>
+                                <?php endif; ?>
+                                <td>
+                                    <div class="actions">
+                                        <a class="button" href="view.php?id=<?= (int) $item['item_id'] ?>&amp;restaurant_id=<?= $restaurantId ?>">View</a>
+                                        <?php if ($isAdmin): ?>
+                                            <a class="button" href="edit.php?id=<?= (int) $item['item_id'] ?>&amp;restaurant_id=<?= $restaurantId ?>">Edit</a>
+                                            <a class="button" href="delete.php?id=<?= (int) $item['item_id'] ?>&amp;restaurant_id=<?= $restaurantId ?>">
+                                                <?= $item['status'] === 'Archived' ? 'Restore' : 'Archive' ?>
+                                            </a>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <p class="restaurant-count"><?= count($items) ?> <?= count($items) === 1 ? 'item' : 'items' ?></p>
+        <a class="back-link" href="index.php">&larr; Back to Restaurants</a>
+    <?php endif; ?>
+</main>
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>

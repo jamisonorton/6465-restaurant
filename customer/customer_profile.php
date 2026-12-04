@@ -15,6 +15,14 @@ $statement = $pdo->prepare(
 );
 $statement->execute(['user_id' => $user['user_id']]);
 $reviews = $statement->fetchAll();
+$successMessage = '';
+if (($_GET['review_added'] ?? '') === '1') {
+    $successMessage = 'Review submitted successfully.';
+} elseif (($_GET['review_updated'] ?? '') === '1') {
+    $successMessage = 'Review updated successfully.';
+} elseif (($_GET['review_deleted'] ?? '') === '1') {
+    $successMessage = 'Review deleted successfully.';
+}
 
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
@@ -27,6 +35,10 @@ require_once __DIR__ . '/../includes/nav.php';
             <p class="subtitle">Your account information and submitted reviews.</p>
         </div>
     </div>
+
+    <?php if ($successMessage !== ''): ?>
+        <p role="status" class="secondary-text"><?= htmlspecialchars($successMessage, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></p>
+    <?php endif; ?>
 
     <section class="details-grid" aria-label="Account information">
         <div>

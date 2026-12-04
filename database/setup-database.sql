@@ -31,6 +31,18 @@ CREATE TABLE IF NOT EXISTS restaurants (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS restaurant_subscriptions (
+    subscription_id INTEGER PRIMARY KEY,
+    restaurant_id INTEGER NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'Active'
+        CHECK (status IN ('Active', 'Cancelled')),
+    monthly_amount NUMERIC NOT NULL
+        CHECK (typeof(monthly_amount) IN ('integer', 'real') AND monthly_amount >= 0),
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id)
+        ON DELETE RESTRICT
+);
+
 CREATE TABLE IF NOT EXISTS menu_items (
     item_id INTEGER PRIMARY KEY,
     restaurant_id INTEGER NOT NULL,

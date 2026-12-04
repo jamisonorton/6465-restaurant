@@ -1,7 +1,33 @@
 <?php
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/auth.php';
-$user = requireLogin(openDatabase());
+require_once __DIR__ . '/repositories/menuPDO.php';
+$pdo = openDatabase();
+$user = requireLogin($pdo);
+
+$readQueryValue = static function (string $key): string {
+  $value = $_GET[$key] ?? '';
+  return is_string($value) ? trim($value) : '';
+};
+$query = $readQueryValue('q');
+$location = $readQueryValue('location');
+$selectedCategory = $readQueryValue('category');
+$searchSubmitted = $readQueryValue('search') === '1';
+$restaurantsFound = [];
+$menuItemsFound = [];
+$categories = [];
+try {
+  $categories = listMenuSearchCategories($pdo);
+  if ($searchSubmitted) {
+    $restaurantsFound = searchRestaurants($pdo, $query, $location, $selectedCategory);
+    $menuItemsFound = searchMenuItems($pdo, $query, $location, $selectedCategory);
+  }
+} catch (Throwable $error) {
+  error_log((string) $error);
+  http_response_code(500);
+  exit('Search information could not be loaded. Please try again later.');
+}
+$h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 require_once 'includes/header.php';
 require_once 'includes/nav.php';
@@ -13,8 +39,6 @@ require_once 'includes/nav.php';
   // ===== Craving Index home page content (goes inside the <main> tag of index.php) =====
 // Mid-term: sample data in arrays, no database. Final: replace arrays with DB queries.
   
-  $categories = ["Burgers", "Pizza", "Mexican", "Sushi", "BBQ", "Vegan", "Breakfast", "Desserts"];
-
   // Sample featured restaurants (final: restaurants with an active premium subscription)
   $featured = [
     ["id" => 1, "name" => "The Copper Grill", "category" => "Burgers", "city" => "Salt Lake City", "score" => 4.7, "followers" => 1240],
@@ -45,20 +69,20 @@ require_once 'includes/nav.php';
       Craving Index scores restaurants by their individual menu items, so you know exactly what to order before you go.
     </p>
 
-    <!-- Search form: posts nowhere yet (no DB). Final: action="restaurants/search.php" -->
-    <form action="#" method="get" class="max-w-3xl mx-auto flex flex-col md:flex-row gap-3">
+    <form action="/index.php" method="get" class="max-w-3xl mx-auto flex flex-col md:flex-row gap-3">
+      <input type="hidden" name="search" value="1">
       <label for="q" class="sr-only">Search dishes or restaurants</label>
-      <input id="q" name="q" type="text" placeholder="Search a dish or restaurant..."
+      <input id="q" name="q" type="text" value="<?= $h($query) ?>" placeholder="Search a dish or restaurant..."
         class="flex-1 rounded px-4 py-3 text-gray-900" style="flex: 1; min-width: 16rem;">
       <label for="location" class="sr-only">Location</label>
-      <input id="location" name="location" type="text" placeholder="City or ZIP"
+      <input id="location" name="location" type="text" value="<?= $h($location) ?>" placeholder="City or ZIP"
         class="md:w-48 rounded px-4 py-3 text-gray-900">
 
       <label for="category" class="sr-only">Category</label>
       <select id="category" name="category" class="md:w-44 rounded px-4 py-3 text-gray-900">
         <option value="">All categories</option>
         <?php foreach ($categories as $cat): ?>
-          <option value="<?= htmlspecialchars($cat) ?>"><?= htmlspecialchars($cat) ?></option>
+          <option value="<?= $h((string) $cat) ?>" <?= $selectedCategory === $cat ? 'selected' : '' ?>><?= $h((string) $cat) ?></option>
         <?php endforeach; ?>
       </select>
 
@@ -66,12 +90,71 @@ require_once 'includes/nav.php';
     </form>
   </section>
 
+  <?php if ($searchSubmitted): ?>
+    <section class="max-w-6xl mx-auto px-4 py-10" aria-labelledby="search-results-heading">
+      <div class="page-heading">
+        <div>
+          <h2 id="search-results-heading" class="text-2xl font-bold">Search results</h2>
+          <p class="subtitle">Restaurants and dishes matching your filters.</p>
+        </div>
+        <a class="button" href="/index.php">Clear search</a>
+      </div>
+
+      <?php if (!$restaurantsFound && !$menuItemsFound): ?>
+        <p>No restaurants or menu items matched your search.</p>
+      <?php endif; ?>
+
+      <?php if ($restaurantsFound): ?>
+        <h3 class="mt-6 text-xl font-semibold">Restaurants</h3>
+        <div class="table-container">
+          <table>
+            <thead><tr><th scope="col">Restaurant</th><th scope="col">Cuisine</th><th scope="col">Address</th><th scope="col">Actions</th></tr></thead>
+            <tbody>
+              <?php foreach ($restaurantsFound as $restaurant): ?>
+                <tr>
+                  <th scope="row"><?= $h((string) $restaurant['name']) ?></th>
+                  <td><?= $h((string) $restaurant['cuisine']) ?></td>
+                  <td><?= $h((string) $restaurant['address']) ?></td>
+                  <td><div class="actions">
+                    <a class="button" href="/restaurants/view.php?id=<?= (int) $restaurant['restaurant_id'] ?>">View restaurant</a>
+                    <a class="button button-primary" href="/menu/index.php?restaurant_id=<?= (int) $restaurant['restaurant_id'] ?>">View menu</a>
+                  </div></td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      <?php endif; ?>
+
+      <?php if ($menuItemsFound): ?>
+        <h3 class="mt-8 text-xl font-semibold">Menu items</h3>
+        <div class="table-container">
+          <table>
+            <thead><tr><th scope="col">Dish</th><th scope="col">Restaurant</th><th scope="col">Category</th><th scope="col">Price</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              <?php foreach ($menuItemsFound as $item): ?>
+                <tr>
+                  <th scope="row"><?= $h((string) $item['item_name']) ?></th>
+                  <td><?= $h((string) $item['restaurant_name']) ?></td>
+                  <td><?= $h((string) $item['category']) ?></td>
+                  <td>$<?= number_format((float) $item['price'], 2) ?></td>
+                  <td><a class="button button-primary" href="/menu/view.php?id=<?= (int) $item['item_id'] ?>&amp;restaurant_id=<?= (int) $item['restaurant_id'] ?>">View dish</a></td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      <?php endif; ?>
+    </section>
+  <?php endif; ?>
+
+  <?php if (!$searchSubmitted): ?>
   <!-- BROWSE BY CATEGORY -->
   <section class="max-w-6xl mx-auto px-4 py-12">
     <h2 class="text-2xl font-bold mb-6">Browse by category</h2>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <?php foreach ($categories as $cat): ?>
-        <a href="#" class="block border rounded-lg p-4 text-center font-medium hover:shadow-md hover:border-red-600">
+        <a href="/index.php?search=1&amp;category=<?= rawurlencode((string) $cat) ?>" class="block border rounded-lg p-4 text-center font-medium hover:shadow-md hover:border-red-600">
           <?= htmlspecialchars($cat) ?>
         </a>
       <?php endforeach; ?>
@@ -156,6 +239,7 @@ require_once 'includes/nav.php';
       View your profile and reviews
     </a>
   </section>
+  <?php endif; ?>
 </main>
 
 <?php require_once 'includes/footer.php'; ?>

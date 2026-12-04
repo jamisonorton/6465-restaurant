@@ -5,7 +5,7 @@ require_once __DIR__ . '/../repositories/restaurantPDO.php';
 
 $user = requireLogin(openDatabase());
 try {
-    $restaurants = listRestaurantsWithRatings(openDatabase());
+    $restaurants = listRestaurantsWithRatings(openDatabase(), $user['role'] === 'admin');
 } catch (Throwable $error) {
     error_log((string) $error);
     http_response_code(500);
