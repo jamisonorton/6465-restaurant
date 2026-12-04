@@ -1,42 +1,66 @@
-## 6465-restaurant
 # Craving Index
 
-Craving Index is a restaurant review application that focuses on individual dishes. Users will be able to discover restaurants, review menu items, and follow their favorite restaurants. Administrators will manage restaurant profiles, menu items, and reviews.
+Craving Index is a restaurant review application focused on individual dishes. Users can browse restaurants and menus, search by dish, restaurant, location, and category, and write reviews. Administrators manage restaurants, restaurant-specific menus, and subscription records.
 
 This repository contains Group 11's project for IS 6465-090, Web Based Applications, Fall 2026 at the University of Utah.
 
-## Application prototype
+## Application features
 
-The application includes restaurant and menu screens, review forms, a user profile, and database-backed login. Restaurant/menu and review changes remain prototype forms and do not write to the database.
-
-Login accounts and restaurant/review data are loaded from SQLite using PDO. Authentication uses password hashes and secure PHP sessions; application routes require a login and administrator-only routes enforce their role on the server.
+The application uses SQLite through PDO. State-changing forms use server-side validation and CSRF tokens. Successful create, update, archive, restore, and delete actions persist their data in the database.
 
 ### Restaurant management
 
-- List restaurants and view profile details.
-- Display an empty Add Restaurant form.
-- Display an Edit Restaurant form prefilled with sample information.
-- Show an Archive Restaurant button. The button does not change the restaurant's status.
-- Open the restaurant's menu management pages.
+- The restaurant directory reads restaurant profiles and review summaries from SQLite.
+- Admins can add and edit restaurant names, cuisines, addresses, phone numbers, descriptions, and status.
+- Admins can archive or restore restaurants. Archiving removes a restaurant from regular users' directories and menu listings while preserving its menu items and reviews; admins can still see archived restaurants.
 
-### Menu item management
+Restaurant form submissions create or update records in the `restaurants` table.
 
-- List sample dishes with categories, prices, and average ratings.
-- Calculate the restaurant's aggregate rating from sample review arrays.
-- Display Add and Edit Menu Item forms.
-- Display a removal confirmation page explaining that historical reviews should be preserved.
-- View sample item reviews and open Add, Edit, and Delete Review screens.
+### Menu management
+
+- Each restaurant has a separate menu. The menu page loads items using that restaurant's ID.
+- Admins can add and edit item names, categories, prices, and descriptions.
+- Admins can archive or restore menu items. Archiving hides an item from regular users and preserves its review history.
+- Menu item pages display saved item details, reviews, and review averages.
+
+Menu form submissions create or update records in `menu_items`; archive and restore actions update the item's status.
+
+### Reviews
+
+- Users can submit a 1–5 rating and review text up to 150 characters for an available menu item.
+- Users can edit or delete their own reviews. Admins can manage reviews as well.
+- Add and edit submissions update the `reviews` table. Confirmed deletions remove the review record.
+- After a successful review change, the user is sent to their profile, which lists their saved reviews. Menu pages show the current stored reviews and averages.
+
+### Search
+
+The home page search reads restaurants and menu items from SQLite. A keyword searches restaurant or dish text; location searches the restaurant address; category matches restaurant cuisine or menu category. Multiple filters are combined. Results include links to restaurant profiles, menus, and dish pages. Only active restaurants and available menu items are returned to regular users.
+
+### Admin dashboard and subscriptions
+
+- The Admin Dashboard is available to admin accounts from the navigation bar.
+- Admins can record or update a restaurant's subscription status and monthly fee in USD.
+- The dashboard lists recorded subscriptions and shows the active subscription count and total active monthly fees.
+- Subscription records are stored in `restaurant_subscriptions`. The app records subscription details but does not process payments.
 
 ## Run the project
 
-You need PHP with PDO SQLite enabled and a web browser. Set up the classroom database once:
+You need PHP with PDO SQLite enabled and a web browser. For a new database, run these commands from the repository root:
 
 ```bash
 sqlite3 -bail database/craving-index.db < database/setup-database.sql
 php database/seed-database.php
 ```
 
-The seed script creates fictional demo accounts and sample data. Then:
+If you already have a database from an earlier version, rerun the schema command to create any newly added tables, including `restaurant_subscriptions`:
+
+```bash
+sqlite3 -bail database/craving-index.db < database/setup-database.sql
+```
+
+The schema uses `CREATE TABLE IF NOT EXISTS`, so this adds missing tables without reseeding or replacing existing records. Do not rerun the seed script on a populated database.
+
+Then:
 
 1. Open the repository in GitHub Codespaces, or open a terminal in a local checkout.
 2. From the repository root, run:
@@ -66,30 +90,37 @@ Append these paths to your preview address:
 | Screen | Path |
 | --- | --- |
 | Login | `/security/login.php` |
-| Home (login required) | `/index.php` |
+| Home and search | `/index.php` |
 | Restaurant directory | `/restaurants/index.php` |
 | Restaurant details | `/restaurants/view.php?id=1` |
-| Add restaurant | `/restaurants/add.php` |
-| Edit restaurant | `/restaurants/edit.php?id=1` |
-| Menu directory | `/menu/index.php?restaurant_id=1` |
+| Add restaurant (admin) | `/restaurants/add.php` |
+| Edit restaurant (admin) | `/restaurants/edit.php?id=1` |
+| Restaurant menu directory | `/menu/index.php` |
+| One restaurant's menu | `/menu/index.php?restaurant_id=1` |
 | Menu item details and reviews | `/menu/view.php?id=1&restaurant_id=1` |
-| Add menu item | `/menu/add.php?restaurant_id=1` |
-| Edit menu item | `/menu/edit.php?id=1&restaurant_id=1` |
-| Remove menu item | `/menu/delete.php?id=1&restaurant_id=1` |
+| Add menu item (admin) | `/menu/add.php?restaurant_id=1` |
+| Edit menu item (admin) | `/menu/edit.php?id=1&restaurant_id=1` |
+| Archive or restore menu item (admin) | `/menu/delete.php?id=1&restaurant_id=1` |
+| Customer profile and reviews | `/customer/customer_profile.php` |
+| Admin Dashboard | `/admin/index.php` |
+| Manage subscriptions (admin) | `/admin/subscriptions.php` |
 
-The item details screen links to review forms and review deletion confirmation. Users can edit or delete only their own reviews; administrators can manage restaurant/menu pages.
+Review add, edit, and delete links are available from menu item details and the customer profile. Admin-only routes enforce authorization on the server, including direct URL requests.
 
 ## Project structure
 
 ```text
+admin/          Admin dashboard and subscription management
+customer/       Customer profile and saved reviews
+database/       SQLite schema, seed script, and database documentation
 includes/       Shared header, navigation, footer, and stylesheet
-restaurants/    Restaurant pages, use case documents, and activity diagrams
-menu/           Menu item and review pages, use cases, and activity diagrams
+menu/           Restaurant-specific menu and review pages
+repositories/   PDO helpers for users, restaurants, menu items, reviews, and subscriptions
+restaurants/    Restaurant directory, profile, and management pages
 security/       Login and logout endpoints
-repositories/   PDO helpers for users, reviews, and restaurants
-index.php       Home page
+index.php       Home page, search form, and search results
 PROGRESS.md     Team assignments, decisions, and progress checklist
-Reflection.md  Ethics and critical thinking reflection
+Reflection.md   Ethics and critical thinking reflection
 ```
 
 ## Design documentation
@@ -102,25 +133,22 @@ Reflection.md  Ethics and critical thinking reflection
 - [Ethics and critical thinking reflection](Reflection.md)
 - [Team progress and assignments](PROGRESS.md)
 
-The use case documents describe the intended behavior and role permissions; the prototype forms do not yet persist their submissions.
+The design documents describe the original use cases and intended role permissions. The PHP pages now persist restaurant, menu, review, and subscription changes as described above.
 
 ## Authentication and authorization
 
-- All application pages require an active account; unauthenticated requests are redirected to `/security/login.php`.
-- The login screen includes a password-change form that verifies the current password and saves a new `PASSWORD_DEFAULT` hash.
-- Admin-only restaurant and menu management pages return HTTP 403 to regular users, including direct URL requests.
-- Users can view and manage only reviews associated with their account; review writes remain prototype-only.
+- Application pages require an active account; unauthenticated requests are redirected to `/security/login.php`.
+- The login screen verifies credentials against stored password hashes. Its password-change form verifies the current password and saves a new `PASSWORD_DEFAULT` hash in `users`.
+- Restaurant and menu management, subscription management, and the Admin Dashboard are admin-only. Server-side checks reject unauthorized direct requests.
+- Users can submit reviews and manage only reviews associated with their account. Admins can edit or delete reviews.
 - Sessions regenerate at login, use HTTP-only/SameSite cookies, expire after 20 minutes idle, and include CSRF tokens on state-changing forms.
 - Logout requires a CSRF-protected POST and clears the session and session cookie.
 
-## Prototype limitations
+## Current limitations
 
-- Add, Edit, Remove, and review submissions display prototype messages without changing stored data. Restaurant archiving is a placeholder button.
-- Item details, editing, and removal currently display the burger sample even when a different item ID is supplied. Review editing also uses fixed sample content.
-- Search, category browsing, account creation, password recovery, subscriptions, and following are not functional features yet.
-- Home page scores and follower counts are illustrative. Menu directory averages are calculated from the sample review arrays.
-
-Persistent CRUD operations, restaurant following, and premium restaurant placement are not implemented yet.
+- Subscription fees are entered and maintained by an admin; payment collection and verification are not implemented.
+- Restaurant following, account creation, and password recovery are not implemented.
+- Featured restaurant and top-rated dish sections on the home page still use illustrative sample data. Search results, restaurant menus, and review averages use SQLite data.
 
 ## Team
 
