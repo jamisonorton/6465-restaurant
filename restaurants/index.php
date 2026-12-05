@@ -4,6 +4,10 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../repositories/restaurantPDO.php';
 
 $user = requireLogin(openDatabase());
+if ($user['role'] === 'restaurant') {
+    header('Location: /restaurant/index.php', true, 303);
+    exit;
+}
 try {
     $restaurants = listRestaurantsWithRatings(openDatabase(), $user['role'] === 'admin');
 } catch (Throwable $error) {

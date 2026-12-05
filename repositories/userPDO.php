@@ -3,9 +3,12 @@
 function findUserById(PDO $pdo, int $userId): ?array
 {
     $statement = $pdo->prepare(
-        'SELECT user_id, username, email, role, status
-         FROM users
-         WHERE user_id = :user_id'
+        "SELECT u.user_id, u.username, u.email,
+                CASE WHEN ra.user_id IS NOT NULL THEN 'restaurant' ELSE u.role END AS role,
+                u.status, ra.restaurant_id
+         FROM users AS u
+         LEFT JOIN restaurant_accounts AS ra ON ra.user_id = u.user_id
+         WHERE u.user_id = :user_id"
     );
     $statement->execute(['user_id' => $userId]);
     $user = $statement->fetch();
@@ -16,10 +19,13 @@ function findUserById(PDO $pdo, int $userId): ?array
 function findUserByLogin(PDO $pdo, string $login): ?array
 {
     $statement = $pdo->prepare(
-        'SELECT user_id, username, email, password_hash, role, status
-         FROM users
-         WHERE email = :email OR username = :username
-         LIMIT 1'
+        "SELECT u.user_id, u.username, u.email, u.password_hash,
+                CASE WHEN ra.user_id IS NOT NULL THEN 'restaurant' ELSE u.role END AS role,
+                u.status, ra.restaurant_id
+         FROM users AS u
+         LEFT JOIN restaurant_accounts AS ra ON ra.user_id = u.user_id
+         WHERE u.email = :email OR u.username = :username
+         LIMIT 1"
     );
     $normalizedLogin = trim($login);
     $statement->execute([

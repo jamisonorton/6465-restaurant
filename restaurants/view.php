@@ -11,6 +11,11 @@ if (!$restaurantId || $restaurantId < 1) {
     http_response_code(400);
     exit('A valid restaurant ID is required.');
 }
+if ($user['role'] === 'restaurant'
+    && (int) ($user['restaurant_id'] ?? 0) !== $restaurantId) {
+    http_response_code(404);
+    exit('Restaurant not found.');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireRole($user, ['admin']);

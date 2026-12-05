@@ -32,6 +32,12 @@ Menu form submissions create or update records in `menu_items`; archive and rest
 - Add and edit submissions update the `reviews` table. Confirmed deletions remove the review record.
 - After a successful review change, the user is sent to their profile, which lists their saved reviews. Menu pages show the current stored reviews and averages.
 
+### Dish likes and dislikes
+
+- Customer accounts can like or dislike an available dish from its detail page. The page shows the total likes and dislikes.
+- Each customer has one vote per dish. Selecting the other option changes the vote; selecting the current option again removes it.
+- Votes are saved in `menu_item_votes` and remain separate from reviews and star ratings. Restaurant and admin accounts can see totals but cannot vote.
+
 ### Search
 
 The home page search reads restaurants and menu items from SQLite. A keyword searches restaurant or dish text; location searches the restaurant address; category matches restaurant cuisine or menu category. Multiple filters are combined. Results include links to restaurant profiles, menus, and dish pages. Only active restaurants and available menu items are returned to regular users.
@@ -42,6 +48,9 @@ The home page search reads restaurants and menu items from SQLite. A keyword sea
 - Admins can record or update a restaurant's subscription status and monthly fee in USD.
 - The dashboard lists recorded subscriptions and shows the active subscription count and total active monthly fees.
 - Subscription records are stored in `restaurant_subscriptions`. The app records subscription details but does not process payments.
+- A restaurant account is linked to one restaurant through `restaurant_accounts`. Restaurant owners can add, edit, archive, and restore menu items for their own restaurant only.
+- An active subscription enables that restaurant to choose one available menu item as its featured item. The selection is stored in `restaurant_featured_items`, can be changed or cleared by the owner, and appears in the home page Featured section.
+- Three fictional demo restaurants are subscribed at a sample rate of $25.00 per month. These amounts are demonstration data; no payment is collected.
 
 ## Run the project
 
@@ -52,13 +61,21 @@ sqlite3 -bail database/craving-index.db < database/setup-database.sql
 php database/seed-database.php
 ```
 
-If you already have a database from an earlier version, rerun the schema command to create any newly added tables, including `restaurant_subscriptions`:
+If you already have a database from an earlier version, rerun the schema command to create any newly added tables, including restaurant accounts, featured items, and dish votes:
 
 ```bash
 sqlite3 -bail database/craving-index.db < database/setup-database.sql
 ```
 
 The schema uses `CREATE TABLE IF NOT EXISTS`, so this adds missing tables without reseeding or replacing existing records. Do not rerun the seed script on a populated database.
+
+For an existing database that already contains the three demo restaurants, add the restaurant logins and active demo subscriptions with:
+
+```bash
+php database/seed-restaurant-accounts.php
+```
+
+This script is safe to rerun: it leaves existing passwords and subscription settings unchanged. It expects the restaurants named Canyon Kitchen, The Copper Grill, and Sakura Roll House to exist.
 
 Then:
 
@@ -78,6 +95,9 @@ Demo credentials:
 | --- | --- | --- |
 | Admin | `bsmith` | `mysecret` |
 | User | `pjones` | `acrobat` |
+| Canyon Kitchen owner | `canyon_owner` | `CanyonKitchen2026!` |
+| The Copper Grill owner | `copper_owner` | `CopperGrill2026!` |
+| Sakura Roll House owner | `sakura_owner` | `SakuraRoll2026!` |
 
 These are fictional classroom-only credentials; do not use them outside the sample database.
 
@@ -104,6 +124,7 @@ Append these paths to your preview address:
 | Customer profile and reviews | `/customer/customer_profile.php` |
 | Admin Dashboard | `/admin/index.php` |
 | Manage subscriptions (admin) | `/admin/subscriptions.php` |
+| Restaurant owner dashboard | `/restaurant/index.php` |
 
 Review add, edit, and delete links are available from menu item details and the customer profile. Admin-only routes enforce authorization on the server, including direct URL requests.
 
@@ -111,6 +132,7 @@ Review add, edit, and delete links are available from menu item details and the 
 
 ```text
 admin/          Admin dashboard and subscription management
+restaurant/     Restaurant owner dashboard and menu controls
 customer/       Customer profile and saved reviews
 database/       SQLite schema, seed script, and database documentation
 includes/       Shared header, navigation, footer, and stylesheet
@@ -139,7 +161,7 @@ The design documents describe the original use cases and intended role permissio
 
 - Application pages require an active account; unauthenticated requests are redirected to `/security/login.php`.
 - The login screen verifies credentials against stored password hashes. Its password-change form verifies the current password and saves a new `PASSWORD_DEFAULT` hash in `users`.
-- Restaurant and menu management, subscription management, and the Admin Dashboard are admin-only. Server-side checks reject unauthorized direct requests.
+- Restaurant profile and subscription management and the Admin Dashboard are admin-only. Restaurant accounts can manage only their own menu; server-side checks reject unauthorized direct requests.
 - Users can submit reviews and manage only reviews associated with their account. Admins can edit or delete reviews.
 - Sessions regenerate at login, use HTTP-only/SameSite cookies, expire after 20 minutes idle, and include CSRF tokens on state-changing forms.
 - Logout requires a CSRF-protected POST and clears the session and session cookie.
@@ -147,8 +169,8 @@ The design documents describe the original use cases and intended role permissio
 ## Current limitations
 
 - Subscription fees are entered and maintained by an admin; payment collection and verification are not implemented.
-- Restaurant following, account creation, and password recovery are not implemented.
-- Featured restaurant and top-rated dish sections on the home page still use illustrative sample data. Search results, restaurant menus, and review averages use SQLite data.
+- General customer account creation and password recovery are not implemented. The three restaurant demo accounts are provisioned by the seed scripts.
+- The home page Featured section uses the restaurant owners' saved featured items. The top-rated dish section remains illustrative sample data.
 
 ## Team
 

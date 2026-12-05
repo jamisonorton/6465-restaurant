@@ -6,8 +6,8 @@ require_once __DIR__ . '/../includes/auth.php';
 startSecureSession();
 
 if (isset($_SESSION['user_id'])) {
-    requireLogin(openDatabase());
-    header('Location: /index.php', true, 303);
+    $currentUser = requireLogin(openDatabase());
+    header('Location: ' . ($currentUser['role'] === 'restaurant' ? '/restaurant/index.php' : '/index.php'), true, 303);
     exit;
 }
 
@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['last_activity'] = time();
             $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
-            header('Location: /index.php', true, 303);
+            header('Location: ' . ($user['role'] === 'restaurant' ? '/restaurant/index.php' : '/index.php'), true, 303);
             exit;
         }
     }
@@ -81,7 +81,7 @@ require_once __DIR__ . '/../includes/header.php';
 <main class="min-h-[70vh] flex items-center justify-center px-4 py-12 bg-gray-50">
   <div class="w-full max-w-md bg-white rounded-lg shadow p-8">
     <h1 class="text-2xl font-bold text-center mb-1">Welcome back</h1>
-    <p class="text-center text-gray-600 mb-6">Log in to review dishes and follow restaurants.</p>
+    <p class="text-center text-gray-600 mb-6">Log in to manage your restaurant menu, review dishes, or follow restaurants.</p>
 
     <?php if ($error !== ''): ?>
       <p class="mb-4 text-red-700" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
@@ -153,7 +153,7 @@ require_once __DIR__ . '/../includes/header.php';
     </details>
 
     <p class="text-center text-xs text-gray-400 mt-6">
-      Admin and user accounts both sign in here.
+      Admin, customer, and restaurant accounts sign in here.
     </p>
   </div>
 </main>

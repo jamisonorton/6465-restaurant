@@ -7,7 +7,9 @@ require_once __DIR__ . '/../repositories/menuPDO.php';
 $pdo = openDatabase();
 $user = requireLogin($pdo);
 $isAdmin = $user['role'] === 'admin';
-$hasRestaurantId = array_key_exists('restaurant_id', $_GET);
+$isRestaurantAccount = $user['role'] === 'restaurant';
+$isMenuManager = $isAdmin || $isRestaurantAccount;
+$hasRestaurantId = $isRestaurantAccount || array_key_exists('restaurant_id', $_GET);
 $restaurantId = null;
 $restaurants = [];
 $restaurant = null;
@@ -15,7 +17,16 @@ $items = [];
 
 try {
     if ($hasRestaurantId) {
-        $restaurantId = filter_input(INPUT_GET, 'restaurant_id', FILTER_VALIDATE_INT);
+        if ($isRestaurantAccount) {
+            $restaurantId = (int) $user['restaurant_id'];
+            if (array_key_exists('restaurant_id', $_GET)
+                && (int) filter_input(INPUT_GET, 'restaurant_id', FILTER_VALIDATE_INT) !== $restaurantId) {
+                http_response_code(403);
+                exit('You are not authorized to manage this restaurant menu.');
+            }
+        } else {
+            $restaurantId = filter_input(INPUT_GET, 'restaurant_id', FILTER_VALIDATE_INT);
+        }
         if (!$restaurantId || $restaurantId < 1) {
             http_response_code(400);
             exit('A valid restaurant ID is required.');
@@ -25,7 +36,7 @@ try {
             http_response_code(404);
             exit('Restaurant not found.');
         }
-        $items = listMenuItemsForRestaurant($pdo, $restaurantId, $isAdmin);
+        $items = listMenuItemsForRestaurant($pdo, $restaurantId, $isMenuManager);
     } else {
         $restaurants = listRestaurantsWithRatings($pdo, $isAdmin);
     }
@@ -96,7 +107,7 @@ require_once __DIR__ . '/../includes/nav.php';
                 <h1><?= $h((string) $restaurant['name']) ?> Menu</h1>
                 <p class="subtitle">Browse dishes and read guest feedback.</p>
             </div>
-            <?php if ($isAdmin): ?>
+            <?php if ($isMenuManager): ?>
                 <a class="button button-primary" href="add.php?restaurant_id=<?= $restaurantId ?>">+ Add Menu Item</a>
             <?php endif; ?>
         </div>
@@ -117,7 +128,7 @@ require_once __DIR__ . '/../includes/nav.php';
                             <th scope="col">Category</th>
                             <th scope="col">Price</th>
                             <th scope="col">Average rating</th>
-                            <?php if ($isAdmin): ?><th scope="col">Status</th><?php endif; ?>
+                            <?php if ($isMenuManager): ?><th scope="col">Status</th><?php endif; ?>
                             <th scope="col">Actions</th>
                         </tr>
                     </thead>
@@ -135,13 +146,13 @@ require_once __DIR__ . '/../includes/nav.php';
                                         (<?= (int) $item['review_count'] ?>)
                                     <?php endif; ?>
                                 </td>
-                                <?php if ($isAdmin): ?>
+                                <?php if ($isMenuManager): ?>
                                     <td><?= $h((string) $item['status']) ?></td>
                                 <?php endif; ?>
                                 <td>
                                     <div class="actions">
                                         <a class="button" href="view.php?id=<?= (int) $item['item_id'] ?>&amp;restaurant_id=<?= $restaurantId ?>">View</a>
-                                        <?php if ($isAdmin): ?>
+                                        <?php if ($isMenuManager): ?>
                                             <a class="button" href="edit.php?id=<?= (int) $item['item_id'] ?>&amp;restaurant_id=<?= $restaurantId ?>">Edit</a>
                                             <a class="button" href="delete.php?id=<?= (int) $item['item_id'] ?>&amp;restaurant_id=<?= $restaurantId ?>">
                                                 <?= $item['status'] === 'Archived' ? 'Restore' : 'Archive' ?>

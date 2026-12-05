@@ -6,7 +6,8 @@ require_once __DIR__ . '/../repositories/menuPDO.php';
 
 $pdo = openDatabase();
 $user = requireLogin($pdo);
-requireRole($user, ['admin']);
+requireRole($user, ['admin', 'restaurant']);
+$isRestaurantAccount = $user['role'] === 'restaurant';
 $itemId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$itemId || $itemId < 1) {
     http_response_code(400);
@@ -18,6 +19,8 @@ if (!$item) {
     exit('Menu item not found.');
 }
 $restaurantId = (int) $item['restaurant_id'];
+requireRestaurantOrAdminForMenu($user, $restaurantId);
+$menuReturnUrl = $isRestaurantAccount ? '/restaurant/index.php' : 'view.php?id=' . $itemId . '&restaurant_id=' . $restaurantId;
 
 $values = [
     'item_name' => (string) $item['item_name'],
@@ -54,7 +57,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
         try {
             updateMenuItem($pdo, $itemId, $values);
-            header('Location: view.php?id=' . $itemId . '&restaurant_id=' . $restaurantId, true, 303);
+            header('Location: ' . ($isRestaurantAccount
+                ? '/restaurant/index.php?menu_updated=edited'
+                : 'view.php?id=' . $itemId . '&restaurant_id=' . $restaurantId), true, 303);
             exit;
         } catch (Throwable $error) {
             error_log((string) $error);
@@ -68,7 +73,7 @@ require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 ?>
 <main class="page-container">
-    <a class="back-link" href="view.php?id=<?= $itemId ?>&restaurant_id=<?= $restaurantId ?>">&larr; Back to Item</a>
+    <a class="back-link" href="<?= $h($menuReturnUrl) ?>">&larr; Back</a>
     <div class="page-heading">
         <div>
             <h1>Edit Menu Item</h1>
@@ -96,7 +101,7 @@ require_once __DIR__ . '/../includes/nav.php';
         </div>
         <div class="form-actions">
             <button class="button button-primary" type="submit">Save Changes</button>
-            <a class="button" href="view.php?id=<?= $itemId ?>&restaurant_id=<?= $restaurantId ?>">Cancel</a>
+            <a class="button" href="<?= $h($menuReturnUrl) ?>">Cancel</a>
         </div>
     </form>
 </main>

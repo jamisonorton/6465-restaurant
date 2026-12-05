@@ -6,7 +6,8 @@ require_once __DIR__ . '/../repositories/menuPDO.php';
 
 $pdo = openDatabase();
 $user = requireLogin($pdo);
-requireRole($user, ['admin']);
+requireRole($user, ['admin', 'restaurant']);
+$isRestaurantAccount = $user['role'] === 'restaurant';
 $itemId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$itemId || $itemId < 1) {
     http_response_code(400);
@@ -18,7 +19,9 @@ if (!$item) {
     exit('Menu item not found.');
 }
 $restaurantId = (int) $item['restaurant_id'];
+requireRestaurantOrAdminForMenu($user, $restaurantId);
 $isArchived = $item['status'] === 'Archived';
+$menuReturnUrl = $isRestaurantAccount ? '/restaurant/index.php' : 'index.php?restaurant_id=' . $restaurantId;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrfToken($_POST);
@@ -30,7 +33,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         updateMenuItemStatus($pdo, $itemId, $isArchived ? 'Available' : 'Archived');
-        header('Location: index.php?restaurant_id=' . $restaurantId . '&updated=' . $expectedAction, true, 303);
+        header('Location: ' . ($isRestaurantAccount
+            ? '/restaurant/index.php?menu_updated=' . $expectedAction
+            : 'index.php?restaurant_id=' . $restaurantId . '&updated=' . $expectedAction), true, 303);
         exit;
     } catch (Throwable $error) {
         error_log((string) $error);
@@ -44,7 +49,7 @@ require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 ?>
 <main class="page-container">
-    <a class="back-link" href="index.php?restaurant_id=<?= $restaurantId ?>">&larr; Back to Menu</a>
+    <a class="back-link" href="<?= $h($menuReturnUrl) ?>">&larr; Back to Menu</a>
     <div class="page-heading">
         <div>
             <h1><?= $isArchived ? 'Restore Menu Item' : 'Archive Menu Item' ?></h1>
@@ -63,7 +68,7 @@ require_once __DIR__ . '/../includes/nav.php';
             <button class="button button-primary" type="submit" name="action" value="<?= $isArchived ? 'restore' : 'archive' ?>">
                 <?= $isArchived ? 'Restore Menu Item' : 'Confirm Archive' ?>
             </button>
-            <a class="button" href="index.php?restaurant_id=<?= $restaurantId ?>">Cancel</a>
+            <a class="button" href="<?= $h($menuReturnUrl) ?>">Cancel</a>
         </div>
     </form>
 </main>

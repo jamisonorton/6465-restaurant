@@ -31,6 +31,16 @@ CREATE TABLE IF NOT EXISTS restaurants (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Restaurant owner accounts use the existing user login table and are linked
+-- to one restaurant here. One restaurant has one demo owner account.
+CREATE TABLE IF NOT EXISTS restaurant_accounts (
+    user_id INTEGER PRIMARY KEY,
+    restaurant_id INTEGER NOT NULL UNIQUE,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE RESTRICT,
+    FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id) ON DELETE RESTRICT
+);
+
 CREATE TABLE IF NOT EXISTS restaurant_subscriptions (
     subscription_id INTEGER PRIMARY KEY,
     restaurant_id INTEGER NOT NULL UNIQUE,
@@ -58,6 +68,18 @@ CREATE TABLE IF NOT EXISTS menu_items (
         ON DELETE RESTRICT
 );
 
+-- One featured menu item slot per restaurant. Application code verifies that
+-- the selected item belongs to the restaurant and the subscription is active.
+CREATE TABLE IF NOT EXISTS restaurant_featured_items (
+    restaurant_id INTEGER PRIMARY KEY,
+    item_id INTEGER NOT NULL UNIQUE,
+    featured_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id)
+        ON DELETE CASCADE,
+    FOREIGN KEY (item_id) REFERENCES menu_items(item_id)
+        ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS reviews (
     review_id INTEGER PRIMARY KEY,
     item_id INTEGER NOT NULL,
@@ -68,6 +90,18 @@ CREATE TABLE IF NOT EXISTS reviews (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (item_id) REFERENCES menu_items(item_id) ON DELETE RESTRICT,
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE RESTRICT
+);
+
+-- A customer can keep one like or dislike per dish and change or remove it.
+CREATE TABLE IF NOT EXISTS menu_item_votes (
+    item_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    reaction TEXT NOT NULL CHECK (reaction IN ('like', 'dislike')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (item_id, user_id),
+    FOREIGN KEY (item_id) REFERENCES menu_items(item_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS restaurant_follows (
@@ -85,7 +119,10 @@ CREATE INDEX IF NOT EXISTS idx_menu_items_restaurant
     ON menu_items(restaurant_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_item ON reviews(item_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_user ON reviews(user_id);
+CREATE INDEX IF NOT EXISTS idx_menu_item_votes_user ON menu_item_votes(user_id);
 CREATE INDEX IF NOT EXISTS idx_follows_restaurant
     ON restaurant_follows(restaurant_id);
+CREATE INDEX IF NOT EXISTS idx_restaurant_accounts_restaurant
+    ON restaurant_accounts(restaurant_id);
 
 COMMIT;

@@ -15,3 +15,16 @@ function requireOwnerOrAdmin(array $user, int $ownerId): void
         exit('You are not authorized to perform this action.');
     }
 }
+
+function requireRestaurantOrAdminForMenu(array $user, int $restaurantId): void
+{
+    if (($user['role'] ?? null) === 'admin') {
+        return;
+    }
+
+    if (($user['role'] ?? null) !== 'restaurant'
+        || (int) ($user['restaurant_id'] ?? 0) !== $restaurantId) {
+        http_response_code(403);
+        exit('You are not authorized to manage this restaurant menu.');
+    }
+}

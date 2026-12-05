@@ -4,6 +4,10 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/repositories/menuPDO.php';
 $pdo = openDatabase();
 $user = requireLogin($pdo);
+if ($user['role'] === 'restaurant') {
+  header('Location: /restaurant/index.php', true, 303);
+  exit;
+}
 
 $readQueryValue = static function (string $key): string {
   $value = $_GET[$key] ?? '';
@@ -15,9 +19,11 @@ $selectedCategory = $readQueryValue('category');
 $searchSubmitted = $readQueryValue('search') === '1';
 $restaurantsFound = [];
 $menuItemsFound = [];
+$featuredItems = [];
 $categories = [];
 try {
   $categories = listMenuSearchCategories($pdo);
+  $featuredItems = listFeaturedMenuItems($pdo);
   if ($searchSubmitted) {
     $restaurantsFound = searchRestaurants($pdo, $query, $location, $selectedCategory);
     $menuItemsFound = searchMenuItems($pdo, $query, $location, $selectedCategory);
@@ -39,13 +45,6 @@ require_once 'includes/nav.php';
   // ===== Craving Index home page content (goes inside the <main> tag of index.php) =====
 // Mid-term: sample data in arrays, no database. Final: replace arrays with DB queries.
   
-  // Sample featured restaurants (final: restaurants with an active premium subscription)
-  $featured = [
-    ["id" => 1, "name" => "The Copper Grill", "category" => "Burgers", "city" => "Salt Lake City", "score" => 4.7, "followers" => 1240],
-    ["id" => 2, "name" => "Sakura Roll House", "category" => "Sushi", "city" => "Sandy", "score" => 4.5, "followers" => 980],
-    ["id" => 3, "name" => "Casa Verde Cantina", "category" => "Mexican", "city" => "Provo", "score" => 4.6, "followers" => 1105],
-  ];
-
   // Sample top-rated dishes (final: AVG(rating) from Reviews grouped by Food_Items)
   $topDishes = [
     ["dish" => "Signature Truffle Burger", "restaurant" => "The Copper Grill", "rating" => 4.9, "reviews" => 212],
@@ -161,34 +160,40 @@ require_once 'includes/nav.php';
     </div>
   </section>
 
-  <!-- FEATURED RESTAURANTS (premium placement) -->
+  <!-- FEATURED MENU ITEMS -->
   <section class="bg-gray-50 py-12">
     <div class="max-w-6xl mx-auto px-4">
-      <h2 class="text-2xl font-bold mb-1">Featured restaurants</h2>
-      <p class="text-sm text-gray-500 mb-6">Sponsored placement for premium restaurant partners.</p>
+      <h2 class="text-2xl font-bold mb-1">Featured menu items</h2>
+      <p class="text-sm text-gray-500 mb-6">Selected by restaurants with active Premium subscriptions.</p>
 
-      <div class="grid md:grid-cols-3 gap-6">
-        <?php foreach ($featured as $r): ?>
-          <article class="bg-white rounded-lg shadow overflow-hidden">
-            <div class="w-full h-44 bg-gray-200 flex items-center justify-center text-gray-500 text-lg font-semibold">
-              <?= htmlspecialchars($r["category"]) ?>
-            </div>
-            <div class="p-4">
-              <span class="text-xs uppercase tracking-wide text-red-600 font-semibold">Featured</span>
-              <h3 class="text-lg font-bold"><?= htmlspecialchars($r["name"]) ?></h3>
-              <p class="text-sm text-gray-600"><?= htmlspecialchars($r["category"]) ?> ·
-                <?= htmlspecialchars($r["city"]) ?></p>
-              <p class="mt-2">
-                <span class="text-yellow-500" aria-hidden="true"><?= stars($r["score"]) ?></span>
-                <span class="font-semibold"><?= number_format($r["score"], 1) ?></span>
-                <span class="text-sm text-gray-500">dish score · <?= number_format($r["followers"]) ?> followers</span>
-              </p>
-              <!-- Final: link to the restaurant detail page from Use Case 2, e.g. restaurants/view.php?id= -->
-              <a href="restaurants/" class="inline-block mt-3 text-red-600 font-semibold hover:underline">View menu →</a>
-            </div>
-          </article>
-        <?php endforeach; ?>
-      </div>
+      <?php if (!$featuredItems): ?>
+        <p>No menu items are featured yet.</p>
+      <?php else: ?>
+        <div class="grid md:grid-cols-3 gap-6">
+          <?php foreach ($featuredItems as $item): ?>
+            <article class="bg-white rounded-lg shadow overflow-hidden">
+              <div class="w-full h-36 bg-gray-200 flex items-center justify-center text-gray-700 text-lg font-semibold">
+                <?= $h((string) $item['category']) ?>
+              </div>
+              <div class="p-4">
+                <span class="text-xs uppercase tracking-wide text-red-600 font-semibold">Featured</span>
+                <h3 class="text-lg font-bold"><?= $h((string) $item['item_name']) ?></h3>
+                <p class="text-sm text-gray-600">From <?= $h((string) $item['restaurant_name']) ?></p>
+                <p class="mt-2">
+                  <span class="font-semibold">$<?= number_format((float) $item['price'], 2) ?></span>
+                  <?php if ($item['average_rating'] !== null): ?>
+                    <span class="text-sm text-gray-500">· <?= number_format((float) $item['average_rating'], 1) ?>/5 (<?= (int) $item['review_count'] ?> reviews)</span>
+                  <?php else: ?>
+                    <span class="text-sm text-gray-500">· No reviews yet</span>
+                  <?php endif; ?>
+                </p>
+                <a href="/menu/view.php?id=<?= (int) $item['item_id'] ?>&amp;restaurant_id=<?= (int) $item['restaurant_id'] ?>"
+                   class="inline-block mt-3 text-red-600 font-semibold hover:underline">View dish →</a>
+              </div>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
     </div>
   </section>
 

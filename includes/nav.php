@@ -2,6 +2,7 @@
 $currentPage = basename($_SERVER['PHP_SELF']);
 $currentPath = $_SERVER['SCRIPT_NAME'];
 $isAdmin = isset($user['role']) && $user['role'] === 'admin';
+$isRestaurantAccount = isset($user['role']) && $user['role'] === 'restaurant';
 
 function navLinkClasses(string $page, string $currentPath): string
 {
@@ -18,21 +19,24 @@ function navLinkClasses(string $page, string $currentPath): string
 
   <ul class="flex items-center gap-7 text-sm">
     <li>
-      <a href="/index.php" class="<?= navLinkClasses('/index.php', $currentPath) ?>"
-         <?= $currentPath === '/index.php' ? 'aria-current="page"' : '' ?>>
-        Home
+      <a href="<?= $isRestaurantAccount ? '/restaurant/index.php' : '/index.php' ?>"
+         class="<?= navLinkClasses($isRestaurantAccount ? '/restaurant/index.php' : '/index.php', $currentPath) ?>"
+         <?= $currentPath === ($isRestaurantAccount ? '/restaurant/index.php' : '/index.php') ? 'aria-current="page"' : '' ?>>
+        <?= $isRestaurantAccount ? 'Restaurant Dashboard' : 'Home' ?>
       </a>
     </li>
+    <?php if (!$isRestaurantAccount): ?>
+      <li>
+        <a href="/restaurants/index.php" class="<?= navLinkClasses('/restaurants/index.php', $currentPath) ?>"
+           <?= $currentPath === '/restaurants/index.php' ? 'aria-current="page"' : '' ?>>
+          <?= $isAdmin ? 'Manage restaurants' : 'Browse restaurants' ?>
+        </a>
+      </li>
+    <?php endif; ?>
     <li>
-      <a href="/restaurants/index.php" class="<?= navLinkClasses('/restaurants/index.php', $currentPath) ?>"
-         <?= $currentPath === '/restaurants/index.php' ? 'aria-current="page"' : '' ?>>
-        <?= $isAdmin ? 'Manage restaurants' : 'Browse restaurants' ?>
-      </a>
-    </li>
-    <li>
-      <a href="/menu/index.php" class="<?= navLinkClasses('/menu/index.php', $currentPath) ?>"
+      <a href="<?= $isRestaurantAccount ? '/menu/index.php?restaurant_id=' . (int) $user['restaurant_id'] : '/menu/index.php' ?>" class="<?= navLinkClasses('/menu/index.php', $currentPath) ?>"
          <?= $currentPath === '/menu/index.php' ? 'aria-current="page"' : '' ?>>
-        <?= $isAdmin ? 'Manage menu' : 'Browse menu' ?>
+        <?= ($isAdmin || $isRestaurantAccount) ? 'Manage menu' : 'Browse menu' ?>
       </a>
     </li>
     <?php if ($isAdmin): ?>

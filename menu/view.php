@@ -18,7 +18,13 @@ try {
         http_response_code(404);
         exit('Menu item not found.');
     }
+    if ($user['role'] === 'restaurant'
+        && (int) ($user['restaurant_id'] ?? 0) !== (int) $item['restaurant_id']) {
+        http_response_code(404);
+        exit('Menu item not found.');
+    }
     $reviews = listReviewsForMenuItem($pdo, $itemId);
+    $voteSummary = getMenuItemVoteSummary($pdo, $itemId, (int) $user['user_id']);
 } catch (Throwable $error) {
     error_log((string) $error);
     http_response_code(500);
@@ -26,6 +32,8 @@ try {
 }
 
 $restaurantId = (int) $item['restaurant_id'];
+$canManageItem = $user['role'] === 'admin'
+    || ($user['role'] === 'restaurant' && (int) ($user['restaurant_id'] ?? 0) === $restaurantId);
 $averageRating = $reviews
     ? array_sum(array_map(static fn(array $review): int => (int) $review['rating'], $reviews)) / count($reviews)
     : null;
@@ -42,11 +50,11 @@ require_once __DIR__ . '/../includes/nav.php';
             <p><?= $item['description'] !== null && $item['description'] !== ''
                 ? nl2br($h((string) $item['description']))
                 : 'No description provided.' ?></p>
-            <?php if ($user['role'] === 'admin'): ?>
+            <?php if ($canManageItem): ?>
                 <p class="status"><?= $h((string) $item['status']) ?></p>
             <?php endif; ?>
         </div>
-        <?php if ($user['role'] === 'admin'): ?>
+        <?php if ($canManageItem): ?>
             <div class="actions">
                 <a class="button button-primary" href="edit.php?id=<?= $itemId ?>&amp;restaurant_id=<?= $restaurantId ?>">Edit Item</a>
                 <a class="button" href="delete.php?id=<?= $itemId ?>&amp;restaurant_id=<?= $restaurantId ?>">
@@ -56,6 +64,42 @@ require_once __DIR__ . '/../includes/nav.php';
         <?php endif; ?>
     </div>
     <hr class="section-divider">
+
+    <section class="my-6" aria-labelledby="dish-voting-heading">
+        <h2 id="dish-voting-heading" class="text-xl font-semibold">Was this dish delicious?</h2>
+        <p class="subtitle">Likes and dislikes are separate from star ratings and written reviews.</p>
+        <div class="actions">
+            <?php if ($user['role'] === 'user' && $item['status'] === 'Available'): ?>
+                <form method="post" action="vote.php">
+                    <input type="hidden" name="csrf_token" value="<?= $h(csrfToken()) ?>">
+                    <input type="hidden" name="item_id" value="<?= $itemId ?>">
+                    <button class="button <?= $voteSummary['current_vote'] === 'like' ? 'button-primary' : '' ?>"
+                            type="submit" name="reaction" value="like"
+                            aria-pressed="<?= $voteSummary['current_vote'] === 'like' ? 'true' : 'false' ?>">
+                        Like (<?= $voteSummary['likes'] ?>)
+                    </button>
+                </form>
+                <form method="post" action="vote.php">
+                    <input type="hidden" name="csrf_token" value="<?= $h(csrfToken()) ?>">
+                    <input type="hidden" name="item_id" value="<?= $itemId ?>">
+                    <button class="button <?= $voteSummary['current_vote'] === 'dislike' ? 'button-primary' : '' ?>"
+                            type="submit" name="reaction" value="dislike"
+                            aria-pressed="<?= $voteSummary['current_vote'] === 'dislike' ? 'true' : 'false' ?>">
+                        Dislike (<?= $voteSummary['dislikes'] ?>)
+                    </button>
+                </form>
+            <?php else: ?>
+                <span>Likes (<?= $voteSummary['likes'] ?>)</span>
+                <span>Dislikes (<?= $voteSummary['dislikes'] ?>)</span>
+                <?php if ($user['role'] !== 'user'): ?>
+                    <span class="secondary-text">Customer accounts can vote on available dishes.</span>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
+        <?php if (($_GET['vote'] ?? '') === 'updated' && $user['role'] === 'user'): ?>
+            <p role="status" class="secondary-text">Your dish vote was updated.</p>
+        <?php endif; ?>
+    </section>
 
     <div class="page-heading">
         <div>

@@ -7,8 +7,18 @@ require_once __DIR__ . '/../repositories/menuPDO.php';
 
 $pdo = openDatabase();
 $user = requireLogin($pdo);
-requireRole($user, ['admin']);
-$restaurantId = isset($_GET['restaurant_id']) ? filter_input(INPUT_GET, 'restaurant_id', FILTER_VALIDATE_INT) : 1;
+$isRestaurantAccount = $user['role'] === 'restaurant';
+requireRole($user, ['admin', 'restaurant']);
+if ($isRestaurantAccount) {
+    $restaurantId = (int) $user['restaurant_id'];
+    if (isset($_GET['restaurant_id'])
+        && (int) filter_input(INPUT_GET, 'restaurant_id', FILTER_VALIDATE_INT) !== $restaurantId) {
+        http_response_code(403);
+        exit('You are not authorized to manage this restaurant menu.');
+    }
+} else {
+    $restaurantId = isset($_GET['restaurant_id']) ? filter_input(INPUT_GET, 'restaurant_id', FILTER_VALIDATE_INT) : 1;
+}
 if (!$restaurantId || $restaurantId < 1) {
     http_response_code(400);
     exit('A valid restaurant ID is required.');
@@ -18,6 +28,8 @@ if (!$restaurant) {
     http_response_code(404);
     exit('Restaurant not found.');
 }
+requireRestaurantOrAdminForMenu($user, (int) $restaurantId);
+$menuReturnUrl = $isRestaurantAccount ? '/restaurant/index.php' : 'index.php?restaurant_id=' . $restaurantId;
 
 $values = ['item_name' => '', 'category' => '', 'price' => '', 'description' => ''];
 $errors = [];
@@ -49,7 +61,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
         try {
             $itemId = createMenuItem($pdo, $restaurantId, $values);
-            header('Location: view.php?id=' . $itemId . '&restaurant_id=' . $restaurantId, true, 303);
+            header('Location: ' . ($isRestaurantAccount
+                ? '/restaurant/index.php?menu_updated=added'
+                : 'view.php?id=' . $itemId . '&restaurant_id=' . $restaurantId), true, 303);
             exit;
         } catch (Throwable $error) {
             error_log((string) $error);
@@ -63,7 +77,7 @@ require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 ?>
 <main class="page-container">
-    <a class="back-link" href="index.php?restaurant_id=<?= $restaurantId ?>">&larr; Back to Menu</a>
+    <a class="back-link" href="<?= $h($menuReturnUrl) ?>">&larr; Back to Menu</a>
     <div class="page-heading">
         <div>
             <h1>Add Menu Item</h1>
@@ -91,7 +105,7 @@ require_once __DIR__ . '/../includes/nav.php';
         </div>
         <div class="form-actions">
             <button class="button button-primary" type="submit">Add Menu Item</button>
-            <a class="button" href="index.php?restaurant_id=<?= $restaurantId ?>">Cancel</a>
+            <a class="button" href="<?= $h($menuReturnUrl) ?>">Cancel</a>
         </div>
     </form>
 </main>

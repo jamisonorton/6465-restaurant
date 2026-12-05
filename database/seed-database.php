@@ -19,11 +19,14 @@ try {
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     $pdo->exec('PRAGMA foreign_keys = ON');
     $pdo->beginTransaction();
-    $tables = ['users', 'restaurants', 'menu_items', 'reviews', 'restaurant_follows'];
+    $tables = [
+        'users', 'restaurants', 'restaurant_accounts', 'restaurant_subscriptions',
+        'menu_items', 'restaurant_featured_items', 'reviews', 'menu_item_votes', 'restaurant_follows',
+    ];
     foreach ($tables as $table) {
         // Table names come only from the fixed list above.
         if ((int) $pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn() !== 0) {
-            throw new RuntimeException('Seed stopped: all five tables must be empty. Existing data was preserved.');
+            throw new RuntimeException('Seed stopped: all seed tables must be empty. Existing data was preserved.');
         }
     }
 
@@ -35,6 +38,15 @@ try {
         $password = $i === 1 ? 'mysecret' : ($i === 2 ? 'acrobat' : 'ClassDemo2026!');
         $role = $i === 1 ? 'admin' : 'user';
         $userInsert->execute([$i, $username, $username . '@example.com', password_hash($password, PASSWORD_DEFAULT), $role]);
+    }
+
+    $restaurantDemoAccounts = [
+        [21, 'canyon_owner', 'canyon_owner@example.com', 'CanyonKitchen2026!', 1],
+        [22, 'copper_owner', 'copper_owner@example.com', 'CopperGrill2026!', 2],
+        [23, 'sakura_owner', 'sakura_owner@example.com', 'SakuraRoll2026!', 3],
+    ];
+    foreach ($restaurantDemoAccounts as [$userId, $username, $email, $password, $restaurantId]) {
+        $userInsert->execute([$userId, $username, $email, password_hash($password, PASSWORD_DEFAULT), 'user']);
     }
 
     $names = [
@@ -61,6 +73,18 @@ try {
             ? 'A casual neighborhood restaurant serving burgers, sandwiches, and fresh salads.'
             : 'Fictional classroom restaurant featuring ' . strtolower($cuisines[$i - 1]) . ' dishes.';
         $restaurantInsert->execute([$i, $names[$i - 1], $cuisines[$i - 1], $address, $phone, $description]);
+    }
+
+    $accountInsert = $pdo->prepare(
+        'INSERT INTO restaurant_accounts(user_id, restaurant_id) VALUES (?, ?)'
+    );
+    $subscriptionInsert = $pdo->prepare(
+        'INSERT INTO restaurant_subscriptions(restaurant_id, status, monthly_amount) VALUES (?, ?, ?)'
+    );
+    foreach ($restaurantDemoAccounts as [$userId, $_username, $_email, $_password, $restaurantId]) {
+        $accountInsert->execute([$userId, $restaurantId]);
+        // Fictional demo rate only; the app does not collect payments.
+        $subscriptionInsert->execute([$restaurantId, 'Active', '25.00']);
     }
 
     // IDs 1-3 retain the current menu prototype's Canyon Kitchen examples.
@@ -103,7 +127,17 @@ try {
         $followInsert->execute([$secondUser, $restaurantId]);
     }
 
-    $expected = ['users' => 20, 'restaurants' => 20, 'menu_items' => 41, 'reviews' => 43, 'restaurant_follows' => 40];
+    $expected = [
+        'users' => 23,
+        'restaurants' => 20,
+        'restaurant_accounts' => 3,
+        'restaurant_subscriptions' => 3,
+        'menu_items' => 41,
+        'restaurant_featured_items' => 0,
+        'reviews' => 43,
+        'menu_item_votes' => 0,
+        'restaurant_follows' => 40,
+    ];
     foreach ($expected as $table => $count) {
         if ((int) $pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn() !== $count) {
             throw new RuntimeException('Unexpected row count for ' . $table);
@@ -112,7 +146,14 @@ try {
     if ($pdo->query('PRAGMA foreign_key_check')->fetchAll()) {
         throw new RuntimeException('Foreign-key check failed.');
     }
-    foreach (['bsmith' => 'mysecret', 'pjones' => 'acrobat'] as $username => $password) {
+    $demoCredentials = [
+        'bsmith' => 'mysecret',
+        'pjones' => 'acrobat',
+        'canyon_owner' => 'CanyonKitchen2026!',
+        'copper_owner' => 'CopperGrill2026!',
+        'sakura_owner' => 'SakuraRoll2026!',
+    ];
+    foreach ($demoCredentials as $username => $password) {
         $check = $pdo->prepare('SELECT password_hash FROM users WHERE username = ?');
         $check->execute([$username]);
         if (!password_verify($password, $check->fetchColumn())) {
@@ -126,7 +167,8 @@ try {
     }
     echo "Foreign keys: passed\nRequired account password verification: passed\n";
     echo "bsmith (admin) / mysecret\npjones (user) / acrobat\n";
-    echo "These are fictional classroom test accounts for the database-backed login.\n";
+    echo "canyon_owner / CanyonKitchen2026!\ncopper_owner / CopperGrill2026!\nsakura_owner / SakuraRoll2026!\n";
+    echo "Restaurant account monthly rates are fictional demo values; no payment is collected.\n";
 } catch (Throwable $error) {
     if ($pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();
