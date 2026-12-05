@@ -37,6 +37,7 @@ Menu form submissions create or update records in `menu_items`; archive and rest
 - Customer accounts can like or dislike an available dish from its detail page. The page shows the total likes and dislikes.
 - Each customer has one vote per dish. Selecting the other option changes the vote; selecting the current option again removes it.
 - Votes are saved in `menu_item_votes` and remain separate from reviews and star ratings. Restaurant and admin accounts can see totals but cannot vote.
+- Customer profiles list each menu item the customer has liked or disliked, with a link to items that are currently available.
 
 ### Search
 

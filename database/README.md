@@ -44,18 +44,39 @@ Successful seeding prints:
 
 ```text
 Sample data created successfully.
-users: 20 rows
+users: 23 rows
 restaurants: 20 rows
+restaurant_accounts: 3 rows
+restaurant_subscriptions: 3 rows
 menu_items: 41 rows
+restaurant_featured_items: 0 rows
 reviews: 43 rows
+menu_item_votes: 0 rows
 restaurant_follows: 40 rows
 Foreign keys: passed
 Required account password verification: passed
 ```
 
-That is 164 records, averaging 32.8 rows per table. Seeding also prints the required classroom accounts.
+That is 173 records across the nine tables. Seeding also prints the required classroom accounts.
 
-**Do not delete a teammate's working database to rerun setup.** The seed script refuses to run if any of the five tables contains records, and it rolls back if any insert or verification fails. The schema script does not erase rows, but `CREATE TABLE IF NOT EXISTS` does not upgrade existing table definitions. Coordinate later schema changes separately.
+**Do not delete a teammate's working database to rerun setup.** The seed script refuses to run if any of the nine tables contains records, and it rolls back if any insert or verification fails. The schema script does not erase rows, but `CREATE TABLE IF NOT EXISTS` does not upgrade existing table definitions. Coordinate later schema changes separately.
+
+## Restaurant owner accounts
+
+The fresh-database seed above creates the three restaurant owner accounts. If your database was seeded before restaurant accounts were added, first apply the current schema to create any missing tables, then run this from the repository root before starting the application:
+
+```bash
+sqlite3 -bail database/craving-index.db < database/setup-database.sql
+php database/seed-restaurant-accounts.php
+```
+
+The script expects the demo restaurants Canyon Kitchen, The Copper Grill, and Sakura Roll House to exist. It adds their owner logins, restaurant links, and active demo subscriptions. It is safe to rerun: existing passwords and subscription settings are left unchanged.
+
+| Restaurant | Username | Password |
+| --- | --- | --- |
+| Canyon Kitchen | `canyon_owner` | `CanyonKitchen2026!` |
+| The Copper Grill | `copper_owner` | `CopperGrill2026!` |
+| Sakura Roll House | `sakura_owner` | `SakuraRoll2026!` |
 
 ## Required classroom accounts
 
