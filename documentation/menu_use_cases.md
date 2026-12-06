@@ -4,172 +4,174 @@
 
 Actor: Administrator
 
-Goal: Add a new menu item linked to a specific restaurant.
+Goal: Add a new menu item to a restaurant menu.
 
 Preconditions:
-- The administrator is authorized to manage restaurant menu items.
-- The parent restaurant profile exists.
-- The administrator has opened the menu management interface for the target restaurant.
+- The administrator is logged in and authorized to manage menus.
+- The target restaurant exists.
+- The administrator has selected the target restaurant.
 
 Trigger:
 - The administrator selects Add Menu Item.
 
 Main flow:
-1. The system displays an empty menu item form with Available status selected.
-2. The administrator selects the parent restaurant (if not pre-selected) and enters the item name, category, price, description, and optional dietary tags.
-3. The administrator selects Add Item.
-4. The system validates the entered information.
-5. The system creates the menu item record linked to the restaurant and confirms success.
+1. The system displays an empty menu item form for the target restaurant.
+2. The administrator enters the item name, category, price, and optional description.
+3. The administrator selects Add Menu Item.
+4. The system validates required fields, text lengths, and price format.
+5. The system creates an Available menu item linked to the restaurant.
+6. The system redirects to the item details page and confirms that the item was created.
 
 Alternative flows:
-- Missing required information: The system identifies the missing fields (e.g., item name, valid price) and prompts the administrator to complete them.
-- Invalid price format: The system alerts the administrator to provide a valid non-negative numerical value.
-- Cancel: The administrator returns to the restaurant's menu list without creating an item.
+- Missing item name or category: The system identifies the required field and asks for it.
+- Invalid price: The system requires a nonnegative numeric value with no more than two decimal places.
+- Text exceeds a limit: Item name and category allow 255 characters or fewer; description allows 2,000 or fewer.
+- Invalid or missing restaurant ID: The system responds with a valid-ID or not-found error.
+- Cancel: The administrator returns to the restaurant menu without creating an item.
+- Save fails: The system logs the error and displays "The menu item could not be saved. Please try again."
+- CSRF validation fails: The system rejects the POST request.
 
 Postcondition:
-- A new menu item is associated with the specified restaurant and available for public viewing and review submission.
+- A new Available menu item is associated with the specified restaurant.
 
-Midterm prototype behavior:
-- The form displays the proposed fields and uses browser validation for required inputs.
-- Submitting a valid form displays: "Prototype preview: no menu item was saved."
-- No database record is created.
-- Cancel returns to the menu item directory.
-
-Related wireframe:
-- Add Menu Item
+Final submission behavior:
+- The item is stored in the menu_items table.
+- The created item receives Available status automatically.
+- The form is restricted to administrators and protected with a CSRF token.
 
 Related page:
 - menu/add.php
 
-## UC-M2 View Menu Items, and Aggregate Sentiment
+## UC-M2 View Menu Items and Item Feedback
 
 Actor: Administrator
 
-Goal: Browse a restaurant’s menu items, inspect item-level reviews, and review aggregate sentiment scores calculated from food item ratings.
+Goal: Browse a restaurant menu and view item details, stored reviews, average ratings, and dish-vote totals.
 
 Preconditions:
-- The administrator is authorized to manage restaurant menu items.
-- The parent restaurant profile exists.
+- The administrator is logged in and authorized to manage menus.
+- The target restaurant exists.
 
 Trigger:
-- The administrator opens the menu directory for a specific restaurant or selects View Menu.
+- The administrator opens a restaurant menu or selects a menu item.
 
 Main flow:
-1. The system displays a list of menu items for the restaurant along with item categories, prices, statuses, and their individual sentiment rating scores.
-2. The system calculates and displays the aggregate overall sentiment score for the restaurant by averaging all ratings and reviews tied to its associated menu items.
-3. The system displays the selected item’s name, price, category, average rating and gives the administrator the option to view item reviews, edit the menu item or delete the menu item.
-4. The administrator reviews the information.
-5. The administrator selects Back to Menu.
-6. The system returns to the restaurant menu directory.
+1. The system loads the restaurant and its menu items.
+2. The administrator sees Available and Archived items for management.
+3. The menu table displays item name, category, price, average rating, status, and management actions.
+4. The administrator selects View to open an item.
+5. The system displays item name, category, price, description, status, review count, average rating, and guest reviews.
+6. The item page also displays the total likes and dislikes.
 
 Alternative flows:
-- No menu items exist: The system displays a message indicating no items are listed for the restaurant and provides an Add Menu Item link.
-- Menu item not found: The system displays an error message and a link back to the menu directory.
-- Edit item: The administrator selects Edit Item to begin UC-M3.
-- Discontinue item: The administrator selects Remove/Discontinue Item to begin UC-M4.
+- No menu items exist: The system displays "No menu items yet."
+- Item not found: The system responds with "Menu item not found."
+- Invalid item or restaurant ID: The system responds with the applicable ID or not-found error.
+- No reviews: The system displays "No reviews yet" or "No reviews have been submitted..."
+- Database load fails: The system logs the error and displays a load-error message.
 
 Postcondition:
-- The administrator has reviewed the menu structure, individual item feedback, and calculated aggregate sentiment metrics.
-- No database values are changed.
+- The administrator has reviewed the menu and item feedback.
+- Viewing data does not change menu or review records.
 
-Midterm prototype behavior:
-- Displays sample menu items (e.g., "Signature Truffle Burger") linked to sample Restaurant ID #5.
-- Displays static average sentiment scores and pre-populated mock customer reviews.
-- Back to Menu returns to the sample menu list.
-- Dynamic aggregation calculation and missing-item error states are planned for the final release.
+Final submission behavior:
+- Menu and item data are read from SQLite.
+- Average ratings and review counts are calculated from saved review records.
+- Likes and dislikes are stored separately from 1-to-5 star reviews.
 
 Related wireframes:
 - Menu Item Directory
-
+- Menu Item Details
 
 Related pages:
-
 - menu/index.php
-- menu/view.php
+- menu/view.php?id=1&restaurant_id=1
 
 ## UC-M3 Update Menu Item
 
 Actor: Administrator
 
-Goal: Update an existing menu item’s details or manage review text/ratings tied to the item.
+Goal: Update an existing menu item's name, category, price, or description.
 
 Preconditions:
-
-- The administrator is authorized to manage restaurant menu items.
-- The target menu item exists.
+- The administrator is logged in and authorized to manage menus.
+- The target item exists.
+- The item belongs to the selected restaurant.
 
 Trigger:
-- The administrator selects Edit from the menu directory or Edit Item from the item details page.
+- The administrator selects Edit.
 
 Main flow:
-1. The system displays an edit form prefilled with the menu item’s current details (name, category, price, description, status).
-2. The administrator modifies one or more fields or updates moderated review entries/ratings.
+1. The system retrieves the item and displays a form prefilled with item name, category, price, and description.
+2. The administrator modifies one or more fields.
 3. The administrator selects Save Changes.
-4. The system validates the updated information.
-5. The system saves the changes and recalculates the item and restaurant aggregate sentiment scores if ratings were modified.
-6. The system confirms success and displays the updated item details.
+4. The system validates required fields, text lengths, and price format.
+5. The system updates the menu_items record and redirects to the item details page.
 
 Alternative flows:
-- Missing required information: The system flags missing or invalid fields and prompts the administrator to correct them.
-- Cancel: The administrator returns to the menu item details page without saving changes.
-- Menu item not found: The system displays an error message and a link back to the menu list.
+- Invalid item ID: The system responds that a valid menu item ID is required.
+- Item not found: The system responds with "Menu item not found."
+- Missing or invalid information: The system identifies the fields and asks for correction.
+- Cancel: The administrator returns without saving changes.
+- Save fails: The system logs the error and displays "The menu item could not be updated. Please try again."
+- CSRF validation fails: The system rejects the POST request.
 
 Postcondition:
-- The menu item record contains the validated changes.
-- If ratings/reviews were edited, updated sentiment aggregation scores reflect the changes.
-- If canceled, the item details remain unchanged.
+- The item contains the validated updates.
+- If canceled or failed, the item remains unchanged.
 
-Midterm prototype behavior:
-- The edit form is prefilled with sample item information (e.g., "Signature Truffle Burger").
-- Submitting a valid form displays: "Prototype preview: your changes were not saved."
-- Refreshing the page restores original sample data.
-- Cancel returns to the menu item details page.
+Final submission behavior:
+- The update is persisted in SQLite.
+- Item status and historical reviews are not changed by this use case.
+- Direct updates are restricted to administrators.
 
 Related wireframe:
 - Edit Menu Item
 
 Related page:
-- menu/edit.php
+- menu/edit.php?id=1&restaurant_id=1
 
-## UC-M4 Remove/Discontinue Menu Item
+## UC-M4 Archive or Restore Menu Item
 
 Actor: Administrator
 
-Goal: Remove a discontinued menu item from an active restaurant menu while preserving historical review data and sentiment calculations.
+Goal: Hide an Available menu item or restore an Archived menu item while preserving its historical review and dish-vote data.
 
 Preconditions:
-- The administrator is authorized to manage restaurant menu items.
-- The menu item exists and has Active/Available status.
-- The administrator is viewing the menu item details or menu list.
+- The administrator is logged in and authorized to manage menus.
+- The target item exists.
+- The item belongs to the selected restaurant.
 
 Trigger:
-- The administrator selects Remove Item or Discontinue Item.
+- The administrator selects Archive or Restore.
 
 Main flow:
-1. The system prompts the administrator to confirm the removal/discontinuation action.
-2. The administrator confirms.
-3. The system changes the item's status to Discontinued/Archived, hiding it from the active public menu.
-4. The system preserves all historical customer reviews, ratings, and past sentiment contributions associated with the item.
-5. The system confirms success and displays the updated status.
+1. The system identifies whether the item is Available or Archived.
+2. The system displays an archive or restore confirmation page and explains the effect.
+3. The administrator confirms the action.
+4. The system validates the CSRF token and verifies that the submitted action matches the item's current status.
+5. The system changes the item status to Archived or Available.
+6. The system redirects to the restaurant menu and confirms the menu update.
 
 Alternative flows:
-- Cancel confirmation: The item remains active on the menu.
-- Already discontinued: The system indicates the item is already archived/discontinued and makes no change.
-- Removal fails: The system displays an error notification and leaves the item active.
+- Cancel: The administrator returns without changing status.
+- Invalid item ID or item not found: The system displays the applicable ID or not-found error.
+- Invalid action: The system rejects a POST action that does not match Available-to-Archive or Archived-to-Restore.
+- Status update fails: The system logs the error and displays "The menu item status could not be changed. Please try again later."
+- CSRF validation fails: The system rejects the request.
 
 Postcondition:
-- The menu item is hidden from active public ordering/listing.
-- Historical review entries and ratings remain safely linked in the system for historical sentiment reporting.
+- An archived item is hidden from regular public menus.
+- A restored item is Available again on the restaurant menu.
+- Historical reviews and dish-vote records remain stored.
 
-Midterm prototype behavior:
-- The menu item details page displays a Remove button.
-- A visible note explains that the button does not alter stored data in the prototype.
-- Clicking the button does not prompt confirmation or modify item state.
-- Permanent archival and historical review retention are planned behavior for the final release.
+Final submission behavior:
+- The item status is updated in the menu_items table.
+- Administrators see Archived items in management views.
 
 Related wireframes:
-- Remove Menu Item
-
+- Archive Menu Item
+- Restore Menu Item
 
 Related page:
-- menu/delete.php
+- menu/delete.php?id=1&restaurant_id=1

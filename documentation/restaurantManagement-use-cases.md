@@ -7,7 +7,7 @@ Actor: Administrator
 Goal: Add a restaurant profile to the directory.
 
 Preconditions:
-- The administrator is authorized to manage restaurants.
+- The administrator is logged in.
 - The administrator has opened the restaurant directory.
 
 Trigger:
@@ -15,77 +15,67 @@ Trigger:
 
 Main flow:
 1. The system displays an empty restaurant form with Active selected.
-2. The administrator enters the restaurant name, category/cuisine,
-   address, optional phone, and optional description.
-3. The administrator selects a status.
-4. The administrator selects Add Restaurant.
-5. The system validates the entered information.
-6. The system creates the restaurant profile and confirms success.
+2. The administrator enters the restaurant name, category/cuisine, address, optional phone, optional description, and status.
+3. The administrator selects Add Restaurant.
+4. The system validates required fields, field lengths, and the status value.
+5. The system creates the restaurant in the restaurants table and redirects to the new restaurant details page.
 
 Alternative flows:
-- Missing required information: the system identifies the missing
-  fields and asks the administrator to complete them.
-- Cancel: the administrator returns to the directory without
-  creating a restaurant.
+- Missing required information: Restaurant name, category/cuisine, and address are required. The system identifies missing fields and asks the administrator to complete them.
+- Text exceeds the field limit: The system identifies the field and requires 255 characters or fewer for name and cuisine, 500 or fewer for address, 50 or fewer for phone, and 2,000 or fewer for description.
+- Invalid status: The system requires Active or Archived.
+- Cancel: The administrator returns to the directory without creating a restaurant.
+- Save fails: The system logs the error and displays "The restaurant could not be saved. Please try again." while retaining the entered values.
+- CSRF validation fails: The system rejects the POST request.
 
 Postcondition:
 - A new restaurant profile exists with the submitted information.
 
-Midterm prototype behavior:
-- The form displays the proposed fields and uses browser validation
-  for required information.
-- Submitting a valid form displays:
-  "Prototype preview: no restaurant was saved."
-- No database record is created.
-- Cancel returns to the restaurant directory.
-
-Related wireframe:
-- Add Restaurant
+Final submission behavior:
+- The submitted profile is stored in SQLite.
+- The administrator is redirected to the restaurant details page.
+- The restaurant form requires an active administrator session and protects submissions with a CSRF token.
 
 Related page:
 - restaurants/add.php
 
 ## UC-R2 View Restaurants and Restaurant Details
 
-Actor: Administrator
+Actors: Administrator, User
 
-Goal: Browse the restaurant directory and view a restaurant’s profile.
+Goal: Browse the restaurant directory and view a restaurant profile, menu link, and aggregate rating information.
 
 Preconditions:
-- The administrator is authorized to manage restaurants.
-- At least one restaurant profile exists.
+- The account is logged in and active.
+- The user has opened the restaurant directory or a restaurant profile.
 
 Trigger:
-- The administrator opens the restaurant directory.
+- The user or administrator opens the restaurant directory, or selects View for a restaurant.
 
 Main flow:
-1. The system displays restaurant names, cuisines, statuses,
-   and View and Edit links.
-2. The administrator selects View for a restaurant.
-3. The system displays the selected restaurant’s name, cuisine,
-   phone, address, description, and status.
-4. The administrator reviews the profile.
-5. The administrator selects Back to Restaurants.
-6. The system displays the restaurant directory.
+1. The system loads restaurants from SQLite.
+2. Regular users see Active restaurants; administrators see Active and Archived restaurants.
+3. The directory displays each restaurant's name, cuisine, status, menu-item count, review count, and average rating.
+4. The user or administrator selects View for a restaurant.
+5. The system displays the restaurant name, status, cuisine, phone, address, description, and menu link.
+6. The account reviews the profile and can use the menu link or return to the directory.
 
 Alternative flows:
-- Empty directory: the system displays a message that no restaurants
-  are available and provides an Add Restaurant link.
-- Restaurant not found: the system displays a helpful message
-  and a link back to the directory.
-- Edit: the administrator selects Edit Restaurant to begin UC-R3.
-- Archive: the administrator selects Archive Restaurant to begin UC-R4.
+- Empty directory: The system displays "No restaurants are available." and, for an administrator, provides an Add Restaurant link.
+- Archived restaurant: Regular users do not see an archived restaurant or can follow a direct menu/profile request only to receive "Restaurant not found."
+- Invalid restaurant ID: The system responds that a valid restaurant ID is required.
+- Restaurant not found: The system responds with "Restaurant not found."
+- Database load fails: The system logs the error and displays a load-error message.
+- Administrator action: The administrator can select Edit Restaurant or Archive/Restore Restaurant.
 
 Postcondition:
-- The administrator has viewed restaurant information.
+- The account has viewed the restaurant information.
 - No restaurant information has changed.
 
-Midterm prototype behavior:
-- The directory displays one fictional restaurant, Canyon Kitchen.
-- View opens a static details page for that sample restaurant.
-- Back to Restaurants returns to the directory.
-- Empty-directory and restaurant-not-found states are planned
-  behavior and are not implemented in this prototype.
+Final submission behavior:
+- Directory and profile data come directly from SQLite.
+- The directory calculates menu-item, review, and average-rating totals from stored data.
+- Restaurants without reviews display "No reviews yet."
 
 Related wireframes:
 - Restaurant Directory
@@ -99,46 +89,38 @@ Related pages:
 
 Actor: Administrator
 
-Goal: Update an existing restaurant’s profile information.
+Goal: Update an existing restaurant profile.
 
 Preconditions:
-- The administrator is authorized to manage restaurants.
-- The restaurant profile exists.
+- The administrator is logged in.
+- The target restaurant exists.
 
 Trigger:
-- The administrator selects Edit from the directory or
-  Edit Restaurant from the details page.
+- The administrator selects Edit from the directory or Edit Restaurant from the details page.
 
 Main flow:
-1. The system displays an edit form prefilled with the
-   restaurant’s current information.
-2. The administrator changes one or more fields.
+1. The system retrieves the restaurant and displays a form prefilled with its name, cuisine, address, phone, status, and description.
+2. The administrator modifies one or more fields.
 3. The administrator selects Save Changes.
-4. The system validates the entered information.
-5. The system saves the updated profile.
-6. The system confirms success and displays the updated details.
+4. The system validates required fields, text lengths, and status.
+5. The system updates the restaurant record and redirects to the details page.
 
 Alternative flows:
-- Missing required information: the system identifies the missing
-  fields and asks the administrator to complete them.
-- Cancel: the administrator returns to the restaurant details
-  without saving changes.
-- Restaurant not found: the system displays a helpful message
-  and a link back to the directory.
+- Invalid restaurant ID: The system responds that a valid restaurant ID is required.
+- Restaurant not found: The system responds with "Restaurant not found."
+- Missing or invalid information: The system identifies the invalid fields and asks the administrator to correct them.
+- Cancel: The administrator returns to the restaurant details without saving changes.
+- Save fails: The system logs the error and displays "The restaurant could not be updated. Please try again."
+- CSRF validation fails: The system rejects the POST request.
 
 Postcondition:
 - The restaurant profile contains the validated changes.
-- If the administrator cancels, the profile remains unchanged.
+- If canceled or failed, the profile remains unchanged.
 
-Midterm prototype behavior:
-- The edit form is prefilled with Canyon Kitchen’s sample information.
-- Required fields use browser validation.
-- Submitting a valid form displays:
-  "Prototype preview: your changes were not saved."
-- Refreshing the page restores the original sample information.
-- Cancel returns to Canyon Kitchen’s details page.
-- Database updates and restaurant-not-found handling are not
-  implemented in this prototype.
+Final submission behavior:
+- The update is persisted in SQLite.
+- The administrator is redirected to the updated restaurant details page.
+- Direct requests are restricted to active administrators.
 
 Related wireframe:
 - Edit Restaurant
@@ -146,48 +128,43 @@ Related wireframe:
 Related page:
 - restaurants/edit.php?id=1
 
-## UC-R4 Archive Restaurant
+## UC-R4 Archive or Restore Restaurant
 
 Actor: Administrator
 
-Goal: Remove a restaurant from public listings while preserving
-its profile, menu items, and historical reviews.
+Goal: Hide a restaurant from public listings or restore an archived restaurant while preserving its profile, menu items, and reviews.
 
 Preconditions:
-- The administrator is authorized to manage restaurants.
-- The restaurant exists and has Active status.
-- The administrator is viewing the restaurant’s details.
+- The administrator is logged in.
+- The target restaurant exists.
+- The administrator is viewing the restaurant details page.
 
 Trigger:
-- The administrator selects Archive Restaurant.
+- The administrator selects Archive Restaurant or Restore Restaurant.
 
 Main flow:
-1. The system asks the administrator to confirm the archive action.
-2. The administrator confirms.
-3. The system changes the restaurant’s status to Archived.
-4. The system preserves the restaurant’s associated menu items
-   and reviews.
-5. The system confirms success and displays the updated status.
-6. The restaurant no longer appears in public listings.
+1. The system identifies whether the restaurant is Active or Archived.
+2. The details page presents the matching action and explains the effect.
+3. The administrator submits the Archive or Restore action.
+4. The system validates the CSRF token and action.
+5. The system changes the restaurant status to Archived or Active.
+6. The system redirects to the details page and confirms "Restaurant archived successfully." or "Restaurant restored successfully."
 
 Alternative flows:
-- Cancel confirmation: the restaurant remains Active.
-- Already archived: the system indicates that the restaurant
-  is already archived and makes no further change.
-- Archive fails: the system displays an error and does not
-  report success.
+- Cancel or no submission: The restaurant status remains unchanged.
+- Invalid action: The system rejects a POST action that is not archive or restore.
+- Status update fails: The system logs the error and displays "The restaurant status could not be updated. Please try again later."
+- CSRF validation fails: The system rejects the request.
 
 Postcondition:
-- The restaurant is Archived and hidden from public listings.
-- Its profile, menu items, and reviews remain stored.
-- If canceled, the restaurant remains unchanged.
+- An archived restaurant is hidden from regular users' directory and public menu access.
+- A restored restaurant is available again in public listings.
+- The restaurant profile, menu items, and review history remain stored.
 
-Midterm prototype behavior:
-- The restaurant details page displays an Archive Restaurant button.
-- A visible note explains that the button does not save changes.
-- The button does not open a confirmation or change the status.
-- Confirmation, persistence, and public-listing changes are
-  planned behavior for the final application.
+Final submission behavior:
+- The status is updated in the restaurants table.
+- Administrators can see archived restaurants and use the restore action.
+- Public listing and menu queries continue to exclude archived restaurants.
 
 Related wireframe:
 - Restaurant Details
