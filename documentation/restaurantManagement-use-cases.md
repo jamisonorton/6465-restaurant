@@ -83,7 +83,7 @@ Related wireframes:
 
 Related pages:
 - restaurants/index.php
-- restaurants/view.php?id=1
+- restaurants/view.php
 
 ## UC-R3 Update Restaurant
 
@@ -126,7 +126,7 @@ Related wireframe:
 - Edit Restaurant
 
 Related page:
-- restaurants/edit.php?id=1
+- restaurants/edit.php
 
 ## UC-R4 Archive or Restore Restaurant
 
@@ -170,4 +170,4 @@ Related wireframe:
 - Restaurant Details
 
 Related page:
-- restaurants/view.php?id=1
+- restaurants/view.php

@@ -85,7 +85,7 @@ Related wireframes:
 
 Related pages:
 - menu/index.php
-- menu/view.php?id=1&restaurant_id=1
+- menu/view.php
 
 ## UC-M3 Update Menu Item
 
@@ -129,7 +129,7 @@ Related wireframe:
 - Edit Menu Item
 
 Related page:
-- menu/edit.php?id=1&restaurant_id=1
+- menu/edit.php
 
 ## UC-M4 Archive or Restore Menu Item
 
@@ -174,4 +174,4 @@ Related wireframes:
 - Restore Menu Item
 
 Related page:
-- menu/delete.php?id=1&restaurant_id=1
+- menu/delete.php
