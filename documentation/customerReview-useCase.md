@@ -1,6 +1,6 @@
 # User Review Management Use Cases
 
-## UC-M1 Create Review
+## UC-R1 Create Review
 
 Actor: User
 
@@ -35,13 +35,11 @@ Final submission behavior:
 - Database record is created.
 - Cancel returns to the menu item directory.
 
-Related wireframe:
-- 
 
 Related page:
 - menu/review-add.php
 
-## UC-M2 View Reviews
+## UC-R2 View Reviews
 
 Actor: User
 
@@ -71,14 +69,12 @@ Final submission prototype behavior:
 - User is able to click My Profile button to see their profile as well as a list of the reviews they have submitted for all restaurants. 
 - User is still able to navigate to the home page and restaurant listing.
 
-Related wireframes:
-- 
 
 Related pages:
 
 - customer/customer_profile
 
-## UC-M3 Edit Reviews
+## UC-R3 Edit Reviews
 
 Actor: User
 
@@ -115,13 +111,11 @@ Final Submission behavior:
 - Submitting a valid form displays: "Changes have been successfully submitted"
 - Cancel returns to the user profile page.
 
-Related wireframe:
-- 
 
 Related page:
 - menu/review-edit.php
 
-## UC-M4 Delete User Review
+## UC-R4 Delete User Review
 
 Actor: User
 
@@ -153,8 +147,6 @@ Final Submission behavior:
 - Review will no longer show in the list of reviews in the user profile nor will it show in the list of reviews for the particular menu item.
 - User cannot delete a review without confirming. 
 
-Related wireframes:
-- 
 
 
 Related page:
